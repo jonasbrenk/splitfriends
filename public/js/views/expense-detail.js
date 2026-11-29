@@ -8,6 +8,7 @@ import { ownEffect, originalShares } from '../core/balances.js';
 import { store } from '../store.js';
 import { back } from '../router.js';
 import { toast } from '../ui/toast.js';
+import { confirmDanger } from '../ui/confirm.js';
 import { openPhoto } from '../ui/viewer.js';
 import { notFound } from './group.js';
 
@@ -99,7 +100,10 @@ export default {
 
   mount(root, { params }) {
     const g = store.group(params.id);
-    root.querySelector('[data-delete]')?.addEventListener('click', () => {
+    root.querySelector('[data-delete]')?.addEventListener('click', async () => {
+      const e = store.expense(g, params.eid);
+      const what = e.type === 'payment' ? 'Zahlung' : `„${e.title}“`;
+      if (!(await confirmDanger({ title: `${what} löschen?` }))) return;
       store.setDeleted(g.id, params.eid, true);
       back(`/g/${g.id}`);
       toast('Gelöscht', { action: 'Rückgängig', onAction: () => store.setDeleted(g.id, params.eid, false) });

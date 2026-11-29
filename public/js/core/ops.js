@@ -2,7 +2,7 @@
 // and on the server (authoritative). Pure: no DOM, no storage.
 import { buildExpense, buildPayment } from './expense.js';
 import { checkSplit } from './split.js';
-import { CURRENCIES } from './money.js';
+import { KNOWN_CURRENCIES } from './money.js';
 import { CATEGORIES } from './categories.js';
 
 const ID = /^[a-z0-9]{6,32}$/;
@@ -30,7 +30,7 @@ const member = (g, id) => g.members.find((m) => m.id === id) ?? fail('member');
 export function newGroup({ id, name, emoji, color, photo: p = null, currency, members, at }) {
   need(ID.test(id), 'id');
   need(Array.isArray(members) && members.length > 0 && members.length <= 50, 'members');
-  need(CURRENCIES.includes(currency), 'currency');
+  need(KNOWN_CURRENCIES.includes(currency), 'currency');
   need(COLORS.includes(color), 'color');
   return {
     id,
@@ -51,7 +51,7 @@ function expenseInput(g, i) {
   need(i && typeof i === 'object', 'input');
   need(ID.test(i.id), 'id');
   need(CATEGORIES.some((c) => c.id === i.category), 'category');
-  need(CURRENCIES.includes(i.currency), 'currency');
+  need(KNOWN_CURRENCIES.includes(i.currency), 'currency');
   need(DATE.test(i.date), 'date');
   need(typeof i.rate === 'number' && i.rate > 0 && i.rate < 1e7, 'rate');
   member(g, i.paidBy);
@@ -122,7 +122,7 @@ export function apply(g, op, actor) {
       if ('simplify' in p) next.simplify = !!p.simplify;
       let converted = null;
       if ('currency' in p && p.currency !== g.currency) {
-        need(CURRENCIES.includes(p.currency), 'currency');
+        need(KNOWN_CURRENCIES.includes(p.currency), 'currency');
         converted = convert(g, p.currency, p.rates ?? {});
         next.currency = p.currency;
       }

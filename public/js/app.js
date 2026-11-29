@@ -13,6 +13,8 @@ import payment from './views/payment.js';
 import activity, { allActivity } from './views/activity.js';
 import { TAB_ROOTS, updateDock } from './ui/bits.js';
 import { swipeToClose } from './ui/swipe-close.js';
+import { toastNavigated } from './ui/toast.js';
+import { installBanner } from './ui/install.js'; // also catches the browser's install prompt from the start
 import settings from './views/settings.js';
 import newGroup from './views/new-group.js';
 
@@ -40,7 +42,11 @@ guard((path) => {
   return null;
 });
 
-onRender((path) => updateDock(path, store.user()));
+onRender((path) => {
+  updateDock(path, store.user(), (id) => !!store.group(id));
+  toastNavigated(path);
+  document.documentElement.classList.toggle('signed-in', !!store.user());
+});
 
 // Red X in search fields: empties the field and keeps typing possible.
 document.addEventListener('click', (e) => {
@@ -50,13 +56,15 @@ document.addEventListener('click', (e) => {
   const input = x.parentElement.querySelector('input');
   input.value = '';
   input.dispatchEvent(new Event('input', { bubbles: true }));
-  input.focus();
+  input.focus({ preventScroll: true });
 });
 
 // iOS ignores user-scalable=no; its own pinch gesture is blocked here (the receipt viewer zooms by pointer events).
 for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
 
 swipeToClose();
+installBanner();
+
 
 registerUpdates();
 await store.init();

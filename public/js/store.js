@@ -140,6 +140,14 @@ function signedIn(u, keep) {
   return sync();
 }
 
+const LOGIN_KEY = 'sf-login';
+function rememberLogin(email) {
+  try {
+    if (email) localStorage.setItem(LOGIN_KEY, email);
+    else localStorage.removeItem(LOGIN_KEY);
+  } catch {}
+}
+
 export const store = {
   subscribe(fn) {
     subs.add(fn);
@@ -174,14 +182,20 @@ export const store = {
   // ---- account ----
   async register(name, email, password, remember = true) {
     await signedIn((await api('/auth/register', { method: 'POST', body: { name, email, password, remember } })).user, remember);
+    rememberLogin(email);
   },
   async login(email, password, remember = true) {
     await signedIn((await api('/auth/login', { method: 'POST', body: { email, password, remember } })).user, remember);
+    rememberLogin(email);
   },
-  async logout(everywhere = false) {
-    await api(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' }).catch(() => {});
+  async logout() {
+    await api('/auth/logout', { method: 'POST' }).catch(() => {});
+    rememberLogin(null);
     await signedOut();
   },
+  /** The e-mail used to sign in on this device (the server keeps only a hash): lets the password manager match the
+   * saved login when changing the password. */
+  loginEmail: () => localStorage.getItem(LOGIN_KEY) || '',
   async rename(name) {
     user = (await api('/me', { method: 'PATCH', body: { name } })).user;
     changed();

@@ -5,6 +5,7 @@ import { avatar, groupTile, owed, GROUP_COLORS } from '../ui/bits.js';
 import { balances } from '../core/balances.js';
 import { store } from '../store.js';
 import { openSheet } from '../ui/sheet.js';
+import { confirmDanger } from '../ui/confirm.js';
 import { pickEmoji, pickCurrency, promptText } from '../ui/pickers.js';
 import { pickPhoto } from '../ui/photo.js';
 import { toast } from '../ui/toast.js';
@@ -54,19 +55,11 @@ function memberSheet(g, m) {
 /** Resolves true when the deletion is confirmed. */
 function confirmDelete(g) {
   const open = Object.values(balances(g)).some((v) => v !== 0);
-  let ok = false;
-  return openSheet({
+  return confirmDanger({
     title: `„${g.name}“ löschen?`,
-    body: html`
-      <p class="sheet-text">Die Gruppe mit allen Ausgaben wird für alle Mitglieder gelöscht. Das lässt sich nicht rückgängig machen.${open ? html`<br><b>Es sind noch Schulden offen.</b>` : ''}</p>
-      <button class="btn danger block" data-ok>Endgültig löschen</button>`,
-    mount(node, close) {
-      node.querySelector('[data-ok]').addEventListener('click', () => {
-        ok = true;
-        close();
-      });
-    },
-  }).then(() => ok);
+    text: html`Für alle Mitglieder, endgültig.${open ? html` <b>Es sind noch Schulden offen.</b>` : ''}`,
+    ok: 'Endgültig löschen',
+  });
 }
 
 /** Explains the conversion; resolves true when confirmed. */
@@ -113,8 +106,10 @@ export default {
 
         <ul class="list card">
           <li class="row"><input class="field-plain" data-name value="${g.name}" aria-label="Name" enterkeyhint="done"></li>
-          <li><button class="row" data-emoji><span class="row-main row-title">Symbol</span><span class="row-end big-emoji">${g.emoji}</span>${icon('chevron', 'row-chevron')}</button></li>
-          <li class="row col">${swatches(g.color)}</li>
+          ${g.photo
+            ? '' // with a photo, symbol and colour are not shown anywhere
+            : html`<li><button class="row" data-emoji><span class="row-main row-title">Symbol</span><span class="row-end big-emoji">${g.emoji}</span>${icon('chevron', 'row-chevron')}</button></li>
+              <li class="row col">${swatches(g.color)}</li>`}
           <li>
             <label class="row">
               <span class="row-main"><span class="row-title">Schulden vereinfachen</span><span class="sub">Weniger Überweisungen</span></span>
@@ -168,7 +163,9 @@ export default {
       const photo = await pickPhoto({ aspect: 4 / 3 });
       if (photo) store.updateGroup(g.id, { photo });
     });
-    on('[data-photo-remove]', () => store.updateGroup(g.id, { photo: null }));
+    on('[data-photo-remove]', async () => {
+      if (await confirmDanger({ title: 'Gruppenfoto entfernen?', ok: 'Entfernen' })) store.updateGroup(g.id, { photo: null });
+    });
     on('[data-emoji]', async () => {
       const emoji = await pickEmoji(g.emoji);
       if (emoji) store.updateGroup(g.id, { emoji });
@@ -187,7 +184,7 @@ export default {
         return memo.get(k);
       };
       const found = await Promise.all(entries.map(rateOf));
-      if (found.some((r) => !r)) return toast('Kurse nicht verfügbar – Verbindung prüfen');
+      if (found.some((r) => !r)) return toast('Kurse nicht verfügbar – Verbindung prüfen', { error: true });
       store.updateGroup(g.id, { currency, rates: Object.fromEntries(entries.map((e, i) => [e.id, found[i]])) });
       toast(`In ${currency} umgerechnet`);
     });
@@ -200,7 +197,7 @@ export default {
       try {
         await store.deleteGroup(g.id);
       } catch {
-        toast('Keine Verbindung');
+        toast('Keine Verbindung', { error: true });
         return;
       }
       navigate('/', { replace: true, dir: 'back' });
@@ -211,7 +208,7 @@ export default {
       try {
         url = await store.invite(g.id);
       } catch {
-        toast('Keine Verbindung');
+        toast('Keine Verbindung', { error: true });
         return;
       }
       if (navigator.share) {

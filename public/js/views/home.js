@@ -6,6 +6,7 @@ import { formatMoney } from '../core/money.js';
 import { balances } from '../core/balances.js';
 import { store } from '../store.js';
 import { countUp } from '../ui/motion.js';
+import { illustration } from '../ui/illustrations.js';
 
 let query = ''; // kept across live re-renders
 
@@ -74,7 +75,7 @@ export default {
               <div class="group-list">${groups.map(card)}</div>
               <p class="empty small no-hits" ${groups.some(matches) ? 'hidden' : ''}>Keine Gruppe gefunden</p>`
           : html`<div class="empty">
-              <div class="empty-emoji">🧾</div>
+              ${illustration('groups')}
               <p>Noch keine Gruppen</p>
               <a class="btn primary" href="/neu">Gruppe erstellen</a>
             </div>`}

@@ -6,6 +6,7 @@ import { formatMoney } from '../core/money.js';
 import { ownEffect } from '../core/balances.js';
 import { store } from '../store.js';
 import { notFound } from './group.js';
+import { illustration } from '../ui/illustrations.js';
 
 const VERB = { add: 'hinzugefügt', edit: 'bearbeitet', delete: 'gelöscht', restore: 'wiederhergestellt' };
 
@@ -80,7 +81,7 @@ export const allActivity = {
         </header>
         ${latest.length
           ? days(latest, true)
-          : html`<div class="empty"><div class="empty-emoji">⚡️</div><p>Noch nichts passiert</p></div>`}
+          : html`<div class="empty">${illustration('activity')}<p>Noch nichts passiert</p></div>`}
       </div>`;
   },
 };

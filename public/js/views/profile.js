@@ -9,13 +9,15 @@ import { openSheet } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
 import { VERSION } from '../version.js';
 import { checkForUpdates } from '../update.js';
-import { isTestHost, seedDemo } from '../dev-seed.js';
+import { isInstalled, openInstall } from '../ui/install.js';
 
 function passwordSheet() {
   return openSheet({
     title: 'Passwort ändern',
+    cancel: true,
     focus: 'input',
     body: html`<form class="prompt stack">
+      <input class="vh" type="email" name="username" autocomplete="username" value="${store.loginEmail()}" tabindex="-1" aria-hidden="true">
       <input class="field" type="password" name="old" placeholder="Aktuelles Passwort" autocomplete="current-password">
       <input class="field" type="password" name="password" placeholder="Neues Passwort" autocomplete="new-password" minlength="8">
       <p class="form-error" hidden></p>
@@ -61,22 +63,22 @@ export default {
         </ul>
         <ul class="list card">
           <li><button class="row accent-text" data-logout><span class="row-main row-title">Abmelden</span></button></li>
-          <li><button class="row danger-text" data-logout-all><span class="row-main row-title">Überall abmelden</span></button></li>
         </ul>
         <ul class="list card">
+          ${isInstalled() ? '' : html`<li><button class="row" data-install>${icon('plus')}<span class="row-main row-title">Als App installieren</span>${icon('chevron', 'row-chevron')}</button></li>`}
           <li><button class="row" data-update>${icon('refresh')}<span class="row-main row-title">Nach Updates suchen</span></button></li>
         </ul>
-        ${isTestHost() ? html`<ul class="list card"><li><button class="row" data-seed><span class="row-main row-title">Testdaten laden</span></button></li></ul>` : ''}
-        <p class="version">splitfriends ${VERSION}</p>
+        <p class="version">Splitfriends ${VERSION}</p>
       </div>`;
   },
   mount(root) {
     const on = (sel, fn) => root.querySelector(sel)?.addEventListener('click', fn);
     on('[data-rename]', async () => {
       const name = await promptText({ title: 'Name', value: store.user().name });
-      if (name) await store.rename(name).catch(() => toast('Keine Verbindung'));
+      if (name) await store.rename(name).catch(() => toast('Keine Verbindung', { error: true }));
     });
     on('[data-password]', passwordSheet);
+    on('[data-install]', openInstall);
     on('[data-update]', async (e) => {
       const btn = e.currentTarget;
       const title = btn.querySelector('.row-title');
@@ -84,21 +86,12 @@ export default {
       title.textContent = 'Suche …';
       const r = await checkForUpdates();
       if (r === 'current') toast('App ist aktuell');
-      else if (r === 'offline') toast('Keine Verbindung');
+      else if (r === 'offline') toast('Keine Verbindung', { error: true });
       title.textContent = 'Nach Updates suchen';
       btn.disabled = false;
     });
-    on('[data-seed]', () => {
-      seedDemo();
-      toast('Testdaten geladen');
-      navigate('/', { dir: 'back' });
-    });
     on('[data-logout]', async () => {
       await store.logout();
-      navigate('/willkommen', { replace: true, dir: 'down' });
-    });
-    on('[data-logout-all]', async () => {
-      await store.logout(true);
       navigate('/willkommen', { replace: true, dir: 'down' });
     });
   },

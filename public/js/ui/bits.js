@@ -104,7 +104,11 @@ const GROUP_PAGE = /^\/g\/([^/]+)\/?$/;
  * Shown on the tab roots and on a group's main page. There the bar slides left and a small + appears beside it.
  * Built once and then only updated, so these changes can animate.
  */
-export function updateDock(path, user) {
+// The group last open on the Gruppen tab: switching tabs and back returns to it (like an iOS tab keeps its stack).
+let lastGroup = null;
+
+/** `groupExists(id)`: whether a remembered group is still there (it may have been deleted or left). */
+export function updateDock(path, user, groupExists = () => true) {
   let dock = document.getElementById('dock');
   if (!dock) {
     dock = document.createElement('div');
@@ -125,7 +129,21 @@ export function updateDock(path, user) {
   const group = path.match(GROUP_PAGE)?.[1];
   const active = group ? 'gruppen' : { '/': 'gruppen', '/aktivitaet': 'aktivitaet', '/profil': 'profil' }[path];
   dock.hidden = !active || !user;
+  if (!user) lastGroup = null;
   if (dock.hidden) return;
+  if (group) lastGroup = group;
+  else if (path === '/') lastGroup = null;
+  if (lastGroup && !groupExists(lastGroup)) lastGroup = null;
+  // Gruppen tab: back to the remembered group from another tab; from inside a group, back to the list (sliding
+  // back like the back button); on the list itself it stays.
+  const groupsTab = dock.querySelector('[data-tab=gruppen]');
+  if (group) {
+    groupsTab.setAttribute('href', '/');
+    groupsTab.dataset.dir = 'back';
+  } else {
+    groupsTab.setAttribute('href', active !== 'gruppen' && lastGroup ? `/g/${encodeURIComponent(lastGroup)}` : '/');
+    groupsTab.dataset.dir = 'none';
+  }
   // The highlight glides to the new tab and squishes like a drop on the way.
   const i = ['gruppen', 'aktivitaet', 'profil'].indexOf(active);
   const bar = dock.querySelector('.tab-bar');

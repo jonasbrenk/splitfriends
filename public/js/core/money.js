@@ -3,10 +3,22 @@
 const NAMES = new Intl.DisplayNames('de', { type: 'currency' });
 export const currencyName = (c) => NAMES.of(c);
 
-/** All current ISO currencies with a German name, sorted by name. */
-export const CURRENCIES = Intl.supportedValuesOf('currency')
-  .filter((c) => NAMES.of(c) !== c)
-  .sort((a, b) => NAMES.of(a).localeCompare(NAMES.of(b), 'de'));
+/** Every currency code the browser knows, including historical ones: only to validate stored data. */
+export const KNOWN_CURRENCIES = Intl.supportedValuesOf('currency');
+
+// Currencies in use today (ISO 4217, Nov 2026), each with a daily rate from our Worker. Not: replaced ones
+// (Mark, Schilling, Gulden, BGN since the euro in 2026 …), fund codes, precious metals, crypto.
+const ACTIVE = `AED AFN ALL AMD AOA ARS AUD AWG AZN BAM BBD BDT BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF
+  CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL
+  HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL
+  MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON
+  RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH
+  UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG`.split(/\s+/);
+
+/** Currencies to choose from: current ones with a German name, sorted by name. */
+export const CURRENCIES = ACTIVE.filter((c) => NAMES.of(c) !== c).sort((a, b) =>
+  NAMES.of(a).localeCompare(NAMES.of(b), 'de'),
+);
 
 const cache = new Map();
 /** Short local symbols ("S/", "€", "$"). A bare "$" is kept for USD only; other dollars/pesos show the code. */

@@ -1,6 +1,6 @@
 // Full-screen sheets (new group, new expense, payment …) close by dragging them down, like iOS modals.
 // Starts only at the top of the page; while dragging, the sheet follows the finger instead of the iOS bounce.
-import { skipTransition } from '../router.js';
+import { skipTransition, preview } from '../router.js';
 
 const CLOSE_AT = 110; // px dragged, or a quick flick
 const app = () => document.getElementById('app');
@@ -12,6 +12,20 @@ export function swipeToClose() {
   let t0 = 0;
   let dragging = false;
   let screen = null;
+  let under = null;
+
+  // The page the sheet closes to, drawn behind it while dragging (like iOS shows the page below a modal).
+  const showUnder = () => {
+    under = document.createElement('div');
+    under.id = 'under';
+    under.setAttribute('aria-hidden', 'true');
+    under.innerHTML = preview(screen.querySelector('[data-back]').dataset.back || '/');
+    app().before(under);
+  };
+  const removeUnder = () => {
+    under?.remove();
+    under = null;
+  };
 
   const reset = () => {
     y0 = null;
@@ -42,11 +56,14 @@ export function swipeToClose() {
       }
       dragging = true;
       document.activeElement?.blur?.();
+      showUnder();
       document.documentElement.classList.add('sheet-dragging');
       screen.style.transition = 'none';
     }
     e.preventDefault(); // no bounce: the sheet itself moves
-    screen.style.transform = `translateY(${Math.max(0, dy - 8)}px)`;
+    const d = Math.max(0, dy - 8);
+    screen.style.transform = `translateY(${d}px)`;
+    under?.style.setProperty('--dim', String(Math.max(0, 0.25 * (1 - d / innerHeight))));
   }, { passive: false });
 
   const end = () => {
@@ -60,10 +77,14 @@ export function swipeToClose() {
         skipTransition();
         s.querySelector('[data-back]')?.click(); // same as the × (drafts etc. behave the same)
         document.documentElement.classList.remove('sheet-dragging');
+        removeUnder();
       }, 260);
     } else {
       s.style.transform = '';
-      setTimeout(() => document.documentElement.classList.remove('sheet-dragging'), 280);
+      setTimeout(() => {
+        document.documentElement.classList.remove('sheet-dragging');
+        removeUnder();
+      }, 280);
     }
     reset();
   };

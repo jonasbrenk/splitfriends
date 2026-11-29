@@ -10,6 +10,7 @@ import { today } from '../core/expense.js';
 import { store } from '../store.js';
 import { back } from '../router.js';
 import { openSheet } from '../ui/sheet.js';
+import { confirmDanger } from '../ui/confirm.js';
 import { pickMember, pickCategory, pickCurrency, promptText } from '../ui/pickers.js';
 import { pickPhoto } from '../ui/photo.js';
 import { openPhoto } from '../ui/viewer.js';
@@ -247,12 +248,25 @@ export default {
           <label class="chip soft date-chip">${icon('calendar')}<span>${d.date === today() ? 'Heute' : dayLabel(d.date) === 'Gestern' ? 'Gestern' : shortDate(d.date)}</span>
             <input type="date" value="${d.date}" max="${today()}" aria-label="Datum">
           </label>
-          <button class="chip soft ${d.note ? 'on' : ''}" data-note>${icon('note')}<span>Notiz</span></button>
-          ${d.photo
-            ? html`<button class="thumb" data-photo-view><img src="${d.photo}" alt="Beleg"></button>`
-            : html`<button class="chip soft" data-photo>${icon('camera')}<span>Beleg</span></button>`}
+          ${d.note ? '' : html`<button class="chip soft" data-note>${icon('note')}<span>Notiz</span></button>`}
+          ${d.photo ? '' : html`<button class="chip soft" data-photo>${icon('camera')}<span>Beleg</span></button>`}
         </div>
-        ${d.note ? html`<button class="note-preview" data-note>${d.note}</button>` : ''}`;
+        ${d.note || d.photo
+          ? html`<div class="attach ${d.note && d.photo ? 'both' : ''}">
+              ${d.note
+                ? html`<button type="button" class="attach-note" data-note>
+                    <span class="attach-label">${icon('note')}Notiz</span>
+                    <span class="attach-text">${d.note}</span>
+                  </button>`
+                : ''}
+              ${d.photo
+                ? html`<button type="button" class="attach-photo" data-photo-view aria-label="Beleg ansehen">
+                    <img src="${d.photo}" alt="">
+                    <span class="attach-badge">${icon('camera')}Beleg</span>
+                  </button>`
+                : ''}
+            </div>`
+          : ''}`;
       wire();
       refreshState();
     };
@@ -336,7 +350,7 @@ export default {
         }
       });
       form.querySelector('[data-photo-view]')?.addEventListener('click', async () => {
-        if ((await openPhoto(d.photo, { remove: true })) === 'remove') {
+        if ((await openPhoto(d.photo, { remove: true })) === 'remove' && (await confirmDanger({ title: 'Beleg entfernen?', ok: 'Entfernen' }))) {
           d.photo = null;
           renderForm();
         }

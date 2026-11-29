@@ -51,6 +51,16 @@ export function refresh() {
   if (current?.view.live) render('none', scrollY);
 }
 
+/** Static HTML of the page at `path` (render only, no mount), e.g. to show it behind a sheet being dragged away. */
+export function preview(path) {
+  try {
+    const { view, params } = match(path);
+    return String(view.render({ params, query: new URLSearchParams() }));
+  } catch {
+    return '';
+  }
+}
+
 let skipNext = false;
 /** The next render switches without a page transition (the caller has already animated the page away). */
 export function skipTransition() {

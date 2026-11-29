@@ -72,7 +72,7 @@ export default {
         if (!v) return;
         d.others.push(v);
         render();
-        form.querySelector('[data-other]').focus();
+        form.querySelector('[data-other]').focus({ preventScroll: true });
       });
       form.querySelectorAll('[data-remove]').forEach((b) =>
         b.addEventListener('click', () => {

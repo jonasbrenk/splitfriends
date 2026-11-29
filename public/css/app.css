@@ -27,22 +27,25 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #000000;
-    --surface: #151517;
-    --surface-2: #232326;
-    --surface-3: #3a3a3e;
-    --text: #f3f3f5;
-    --text-2: #9b9da4;
-    --text-3: #5d5f66;
-    --sep: rgba(255, 255, 255, 0.09);
-    --accent: #3cc6b0;
-    --accent-soft: rgba(60, 198, 176, 0.15);
+    /* Off-black page with clearly lifted cards (pure black next to near-black cards read as one mush), softer
+       white text, and secondary/tertiary greys light enough to read (placeholders, labels, dates). */
+    --bg: #0c0c0e;
+    --surface: #1b1b1f;
+    --surface-2: #28282d;
+    --surface-3: #3c3c42;
+    --text: #f2f2f4;
+    --text-2: #a9acb3;
+    --text-3: #777a82;
+    --sep: rgba(255, 255, 255, 0.1);
+    --accent: #45c9b4;
+    --accent-soft: rgba(69, 201, 180, 0.16);
     --on-accent: #04241f;
-    --pos: #45d48e;
-    --pos-soft: rgba(69, 212, 142, 0.13);
-    --neg: #ff7c5e;
-    --neg-soft: rgba(255, 124, 94, 0.13);
-    --shadow: none;
+    --pos: #4fd896;
+    --pos-soft: rgba(79, 216, 150, 0.14);
+    --neg: #ff8669;
+    --neg-soft: rgba(255, 134, 105, 0.14);
+    /* hairline edge instead of a shadow: cards stand off the page */
+    --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
   }
 }
 
@@ -84,15 +87,18 @@ ul { margin: 0; padding: 0; list-style: none; }
   min-height: 100dvh;
   max-width: 640px;
   margin: 0 auto;
-  padding-bottom: calc(var(--safe-b) + 112px);
+  /* Room for the tab bar (bottom offset + 58px bar) plus a gap; no more, so pages that fit do not scroll. */
+  padding-bottom: calc(max(8px, var(--safe-b) - 12px) + 58px + 24px);
 }
 .sheet-screen { background: var(--surface); padding-bottom: calc(var(--safe-b) + 40px); }
 @media (prefers-color-scheme: dark) { .sheet-screen { background: #101012; } }
 /* Full-screen sheets: the iOS bounce at the top shows the sheet's own colour, never the page colour as a gap. */
 html:has(#app[data-kind='sheet'] .sheet-screen), html:has(#app[data-kind='sheet'] .sheet-screen) body { background: var(--surface); }
 @media (prefers-color-scheme: dark) { html:has(#app[data-kind='sheet'] .sheet-screen), html:has(#app[data-kind='sheet'] .sheet-screen) body { background: #101012; } }
-/* While a sheet is dragged down to close, a dimmed backdrop shows behind it. */
-html.sheet-dragging, html.sheet-dragging body { background: #8e8e93; }
+/* While a sheet is dragged down to close, the page it closes to shows behind it, slightly dimmed. */
+#under { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--bg); }
+#under::after { content: ''; position: absolute; inset: 0; z-index: 50; background: #000; opacity: var(--dim, 0.25); }
+html.sheet-dragging #app { position: relative; z-index: 1; }
 html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.18); }
 
 /* ---------- bars & buttons ---------- */
@@ -122,6 +128,11 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
 .bar-title { flex: 1; text-align: center; font-size: 17px; font-weight: 600; }
 .screen:has(> .bar) { padding-top: var(--bar-h); }
 .screen.home, .screen.tab-root { --bar-h: calc(var(--safe-t) + 68px); }
+/* Empty tab (no groups / no activity): the empty state sits centred between title and tab bar, a touch above
+   the exact middle so it reads as centred. */
+.screen.tab-root:has(> .empty) { display: flex; flex-direction: column; }
+.screen.tab-root > .empty { margin: auto 0; padding: 0 24px 6vh; }
+.screen.group { --bar-h: calc(var(--safe-t) + 62px); }
 .bar-home { padding: calc(var(--safe-t) + 12px) 16px 12px; }
 .large-title { flex: 1; font-size: 34px; font-weight: 700; letter-spacing: -0.025em; }
 
@@ -286,7 +297,23 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
 
 .empty { text-align: center; padding: 72px 24px; color: var(--text-2); display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .empty p { margin: 0; font-size: 17px; }
-.empty-emoji { font-size: 52px; }
+/* Empty-state illustrations (ui/illustrations.js): duotone in the app colours. */
+.ill { display: grid; place-items: center; margin-bottom: 2px; animation: ill-in 0.5s var(--ease) both; }
+.empty.small .ill svg { width: 88px; height: 88px; }
+.ill-bg { fill: var(--accent-soft); }
+.ill-paper { fill: var(--surface); stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.ill-line { fill: none; stroke: var(--text-3); stroke-width: 3; stroke-linecap: round; }
+.ill-accent { fill: var(--accent); }
+.ill-on { fill: none; stroke: var(--on-accent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.ill-check { stroke-width: 5; }
+.ill-glass { fill: color-mix(in srgb, var(--surface) 70%, transparent); stroke: var(--accent); stroke-width: 4; }
+.ill-handle { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; }
+.ill-pulse { fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.ill-c1 { fill: #e0a43c; }
+.ill-c2 { fill: #d9607e; }
+.ill-c3 { fill: #4a7fd1; }
+@keyframes ill-in { from { opacity: 0; transform: scale(0.9) translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .ill { animation: none; } }
 .empty.small { padding: 28px 24px 8px; }
 
 /* ---------- group ---------- */
@@ -295,8 +322,7 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
 .g-head {
   --gc: var(--g);
   position: relative;
-  /* Clipped like overflow:hidden, except upwards by the bounce distance so the cover can stretch into it. */
-  clip-path: inset(calc(-1 * var(--pull, 0px)) 0 0 0);
+  overflow: hidden;
   min-height: calc(var(--safe-t) + 210px);
   display: flex;
   flex-direction: column;
@@ -305,8 +331,7 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
   background: linear-gradient(160deg, color-mix(in srgb, var(--gc) 34%, var(--bg)) 0%, color-mix(in srgb, var(--gc) 10%, var(--bg)) 75%, var(--bg) 100%);
 }
 @media (prefers-color-scheme: dark) { .g-head { --gc: var(--g-dark); background: linear-gradient(160deg, color-mix(in srgb, var(--gc) 36%, black) 0%, color-mix(in srgb, var(--gc) 8%, black) 75%, var(--bg) 100%); } }
-.g-cover { position: absolute; inset: 0; top: calc(-1 * var(--pull, 0px)); overflow: hidden; pointer-events: none; }
-.g-head::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--pull, 0px); background: inherit; }
+.g-cover { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .g-cover img { width: 100%; height: 100%; object-fit: cover; }
 /* The group symbol as a large background motif behind the title. */
 .g-emoji {
@@ -368,7 +393,7 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
   --btn-bg: rgba(255, 255, 255, 0.9);
   --btn-fg: #16171a;
 }
-.g-bar.on-photo { --btn-bg: rgba(0, 0, 0, 0.55); --btn-fg: #fff; }
+.g-bar.on-photo { --btn-bg: rgba(0, 0, 0, 0.6); --btn-fg: #fff; }
 @media (prefers-color-scheme: dark) { .g-bar { --btn-bg: rgba(40, 40, 44, 0.88); --btn-fg: #fff; } }
 /* Bar background once the header is gone: a copy of the header, placed so that its last strip sits exactly where
    the real one just was. The bar looks the same as the header did; no colour of its own. Never a
@@ -393,24 +418,20 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
   clip-path: none;
 }
 .g-head-copy::before { content: none; }
+/* Plain background, no blur layer: a backdrop-filtered ::before behind the icon made iOS paint the circle over the
+   icon at random during the overscroll bounce (icons vanished). Opaque enough to need no blur. */
 .g-bar .icon-btn.glass {
-  position: relative;
-  isolation: isolate;
-  background: none;
+  background: var(--btn-bg);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   color: var(--btn-fg);
   transition: color 0.2s, transform 0.2s var(--ease);
-}
-.g-bar .icon-btn.glass::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--btn-bg);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  /* Own layer above the bar background: during iOS's bounce at the bottom the (animated, so separately
+     composited) bar background was drawn over the buttons, which then vanished; the title, also its own layer,
+     stayed. */
+  position: relative;
+  z-index: 1;
+  will-change: transform;
 }
 .compact-title {
   flex: 1;
@@ -430,9 +451,42 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
   padding: 0 64px;
   pointer-events: none;
   color: var(--text);
+  font-weight: 700;
 }
 .g-bar .compact-title + .icon-btn { margin-left: auto; } /* title is out of the flow: buttons stay right */
 .g-bar.on-photo .compact-title { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35); }
+/* Flying name (class .fly, values from group.js): the large title shrinks and slides to the centre over the
+   scroll range --fly-a → --fly-b, then hides; the bar's title appears in exactly that spot. */
+.compact-title > span { display: inline-block; max-width: 100%; vertical-align: top; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.025em; line-height: 1.08; }
+.fly .g-title { opacity: 1; }
+.fly .g-people { opacity: calc(1 - var(--t, 0)); }
+.fly .g-title h1 {
+  transform-origin: 0 0;
+  animation: title-fly linear both, title-hide linear both;
+  animation-timeline: scroll(root), scroll(root);
+  animation-range: var(--fly-a) var(--fly-b), var(--fly-b) calc(var(--fly-b) + 1px);
+}
+.fly .compact-title {
+  transition: none;
+  animation: title-show linear both;
+  animation-timeline: scroll(root);
+  animation-range: var(--fly-b) calc(var(--fly-b) + 1px);
+}
+/* Bar background: fades in over the last 30px before the header is completely under the bar, in step with the
+   scrolling (a hard switch from JS lagged a frame and looked choppy when scrolling fast). */
+.sync .g-bar-bg {
+  opacity: 0;
+  animation: bar-in linear both;
+  animation-timeline: scroll(root);
+  animation-range: calc(var(--head-h) - var(--bar-h) - 30px) calc(var(--head-h) - var(--bar-h));
+}
+@keyframes bar-in { from { opacity: 0; } to { opacity: 1; } }
+/* Small shadow below the compact bar; it fades in together with the bar background. */
+.g-bar-bg { box-shadow: 0 0.5px 0 rgba(0, 0, 0, 0.08), 0 4px 14px rgba(0, 0, 0, 0.12); }
+@media (prefers-color-scheme: dark) { .g-bar-bg { box-shadow: 0 0.5px 0 rgba(255, 255, 255, 0.06), 0 4px 14px rgba(0, 0, 0, 0.5); } }
+@keyframes title-fly { to { transform: translateX(var(--fly-x)) scale(var(--fly-s)); } }
+@keyframes title-hide { from { opacity: 1; } to { opacity: 0; } }
+@keyframes title-show { from { opacity: 0; } to { opacity: 1; } }
 
 .g-summary {
   position: relative;
@@ -558,19 +612,28 @@ a.row:active, button.row:active, .swipe-content:active { background: var(--surfa
 
 .bars .bar-row {
   display: grid;
-  grid-template-columns: 32px minmax(0, 76px) 1fr auto;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  grid-template-areas: 'av name amt' 'av track track';
   align-items: center;
-  gap: 10px;
-  padding: 11px 16px;
+  column-gap: 12px;
+  row-gap: 8px;
+  padding: 12px 16px 14px;
 }
-.list.card.bars > li + li::before { left: 58px; }
-.bar-name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar-track { position: relative; height: 10px; }
-.bar-track::before { content: ''; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--sep); }
-.bar-fill { position: absolute; top: 0; bottom: 0; width: var(--w); border-radius: 5px; animation: grow 0.7s var(--ease) both; }
-.bar-fill.pos { left: 50%; background: var(--pos); transform-origin: left; }
-.bar-fill.neg { right: 50%; background: var(--neg); transform-origin: right; }
-.bar-amt { min-width: 88px; text-align: right; font-weight: 600; font-size: 14px; }
+.bar-row > .av { grid-area: av; }
+.list.card.bars > li + li::before { left: 62px; }
+.bar-name { grid-area: name; font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-row.me .bar-name { font-weight: 700; }
+.bar-amt { grid-area: amt; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-label { font-size: 13px; font-weight: 500; color: var(--text-2); }
+.bar-row.t-pos .bar-amt { color: var(--pos); }
+.bar-row.t-neg .bar-amt { color: var(--neg); }
+.bar-row.t-zero .bar-amt { color: var(--text-3); }
+/* Diverging bar: the middle is zero, owed goes left (red), gets back goes right (green). */
+.bar-track { grid-area: track; position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); }
+.bar-track::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text-3); opacity: 0.5; }
+.bar-fill { position: absolute; top: 0; bottom: 0; width: var(--w); animation: grow 0.7s var(--ease) both; }
+.bar-row.t-pos .bar-fill { left: 50%; border-radius: 0 4px 4px 0; background: var(--pos); transform-origin: left; }
+.bar-row.t-neg .bar-fill { right: 50%; border-radius: 4px 0 0 4px; background: var(--neg); transform-origin: right; }
 @keyframes grow { from { transform: scaleX(0); } }
 @keyframes growY { from { transform: scaleY(0); } }
 
@@ -656,7 +719,8 @@ a.row:active, button.row:active, .swipe-content:active { background: var(--surfa
 .date-chip { position: relative; overflow: hidden; }
 .date-chip input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 .field { width: 100%; padding: 14px 16px; border: 0; border-radius: 14px; outline: none; background: var(--surface-2); font-size: 17px; }
-.field:focus { box-shadow: 0 0 0 2px var(--accent); }
+/* Inset: an outer ring got clipped where a field sits in an overflow-hidden box (name field on the login page). */
+.field:focus { box-shadow: inset 0 0 0 2px var(--accent); }
 .field-plain { flex: 1; min-width: 0; padding: 6px 0; border: 0; outline: none; background: none; font-size: 17px; }
 .grow { flex: 1; display: flex; }
 
@@ -671,17 +735,24 @@ a.row:active, button.row:active, .swipe-content:active { background: var(--surfa
   top: 0;
   bottom: 0;
   z-index: 100;
-  /* Glides to its new place when the keyboard opens instead of jumping. */
-  transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+html.page-locked, html.page-locked body { overflow: hidden; overscroll-behavior: none; }
 /* The app never zooms (pinch or double tap); only the receipt viewer zooms its photo itself. */
 html { touch-action: pan-x pan-y; }
 button, a, input, label, select, textarea { touch-action: manipulation; }
-/* With the keyboard open the overlay follows the visual viewport, so the keyboard pushes sheets up. */
-.kb-open .sheet-wrap { top: var(--vv-top, 0); bottom: auto; height: var(--vv-h, 100%); }
+
 /* The sheet's surface continues below it, so the translucent keyboard bar never shows the page. */
 .sheet::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 100vh; background: inherit; }
-.kb-open .sheet { padding-bottom: 8px; max-height: calc(var(--vv-h, 100dvh) - 24px); }
+/* With the keyboard up the sheet must still end below the status bar / notch. */
+/* With the keyboard up the sheet moves up only as far as the focused field needs (--lift, sheet.js), and its
+   content gets room to scroll above the keyboard. `translate` is separate from `transform`, which opens and
+   drags the sheet. */
+.sheet { translate: 0 calc(-1 * var(--lift, 0px)); }
+/* Follows an iOS pan back down, so the sheet stays put (on .sheet-wrap: a transform on #overlay would trap the fixed wrap). */
+.sheet-wrap { translate: 0 var(--vv-top, 0px); }
+/* Only fixed-height sheets (lists): extra room at the end so every item can be scrolled above the keyboard.
+   On other sheets it would make the sheet itself grow. */
+.kb-open .sheet.tall .sheet-body { padding-bottom: calc(var(--kb, 0px) - var(--lift, 0px) + 16px); }
 .kb-proxy { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; font-size: 16px; border: 0; padding: 0; pointer-events: none; }
 .sheet-backdrop { position: absolute; inset: -100vh 0; touch-action: none; background: rgba(0, 0, 0, 0.36); opacity: 0; transition: opacity 0.3s; }
 .sheet {
@@ -699,10 +770,33 @@ button, a, input, label, select, textarea { touch-action: manipulation; }
   background: var(--surface);
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.12);
   transform: translateY(100%);
-  transition: transform 0.42s var(--ease);
+  transition: transform 0.42s var(--ease), translate 0.4s cubic-bezier(0.25, 0.9, 0.3, 1);
 }
 @media (prefers-color-scheme: dark) { .sheet { background: #1c1c1f; } }
 .sheet.tall { height: 88dvh; }
+/* A sheet for typing (name, password, note …; sheet.js): a card that fades in right on top of the keyboard once
+   the keyboard is out (iOS reports its height only then, as --kb), so nothing has to move along with it. */
+.sheet.typing {
+  top: auto;
+  bottom: calc(max(var(--kb, 0px), var(--safe-b)) + 8px); /* without keyboard: above the home bar */
+  left: 10px;
+  right: 10px;
+  max-width: 620px;
+  padding-bottom: 8px;
+  border-radius: 24px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  translate: none;
+  opacity: 0;
+  transform: scale(0.97);
+  transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease-out;
+}
+.sheet.typing::after, .sheet.typing .sheet-grip { display: none; }
+.sheet.typing .sheet-head { padding-top: 16px; }
+.sheet.typing .sheet-body { padding-bottom: 6px; }
+.sheet-wrap.open .sheet.typing { transform: scale(0.97); }
+.sheet-wrap.open .sheet.typing.shown { opacity: 1; transform: none; }
+/* Stays open when the keyboard is put away (✓, password AutoFill): glides down above the home bar, and back. */
+.sheet.typing.settled { transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s ease-out, bottom 0.35s cubic-bezier(0.32, 0.72, 0, 1); }
 .sheet-wrap.open .sheet-backdrop { opacity: 1; }
 .sheet-wrap.open .sheet { transform: none; }
 .sheet-grip { flex: none; width: 36px; height: 5px; margin: 8px auto 2px; border-radius: 3px; background: var(--text-3); opacity: 0.6; }
@@ -789,25 +883,34 @@ button, a, input, label, select, textarea { touch-action: manipulation; }
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--safe-b) + 90px);
+  /* Bottom, just above the tab bar: at the top it covered titles and buttons. */
+  bottom: calc(max(8px, var(--safe-b) - 12px) + 70px);
   z-index: 200;
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 13px 18px;
-  border-radius: 16px;
-  background: #1e1f22;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 7px 8px 7px 7px;
+  border-radius: 99px;
+  background: color-mix(in srgb, #1c1c1f 94%, transparent);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   color: #fff;
-  font-weight: 500;
-  white-space: nowrap;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22), inset 0 0 0 0.5px rgba(255, 255, 255, 0.08);
   opacity: 0;
-  transform: translate(-50%, 16px) scale(0.96);
-  transition: opacity 0.25s, transform 0.4s var(--ease);
+  transform: translate(-50%, 24px) scale(0.92);
+  transition: opacity 0.22s, transform 0.45s cubic-bezier(0.3, 1.3, 0.5, 1);
+  touch-action: none;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
-.toast .link { color: #5fe0c9; font-size: 16px; }
-@media (prefers-color-scheme: dark) { .toast { background: #2c2c30; } }
+.toast-icon { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; }
+.toast-icon .i { width: 16px; height: 16px; stroke-width: 2.6; }
+.toast.error .toast-icon { background: var(--neg); }
+.toast-text { min-width: 0; padding-right: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toast-action { flex: none; margin-left: -2px; padding: 6px 12px; border-radius: 99px; background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 14px; font-weight: 650; }
+.toast-action:active { background: rgba(255, 255, 255, 0.28); }
 
 /* ---------- view transitions ---------- */
 
@@ -886,7 +989,6 @@ html[data-dir='down']::view-transition-old(root) { animation-name: out-down; z-i
 .thumb { width: 44px; height: 44px; border-radius: 12px; overflow: hidden; flex: none; box-shadow: 0 0 0 1px var(--sep); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .thumb.lg { width: 100%; height: 180px; border-radius: 14px; }
-.note-preview { align-self: center; max-width: 100%; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); color: var(--text-2); font-size: 15px; text-align: left; white-space: pre-wrap; }
 .detail-extra { margin: 0 16px 16px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .detail-note { margin: 0; padding: 0 4px; font-size: 15px; white-space: pre-wrap; }
 
@@ -939,6 +1041,9 @@ html[data-dir='down']::view-transition-old(root) { animation-name: out-down; z-i
 .welcome-form .btn.block, .stack .btn.block { width: 100%; margin: 8px 0 0; }
 .form-error { margin: 2px 4px; color: var(--neg); font-size: 15px; }
 .stack { padding: 0 16px 8px; }
+.prompt.stack { padding: 4px 20px 8px; }
+/* There for the password manager (which login is being changed), not to be seen. */
+.vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; } /* in a sheet: same inset as its title */
 
 .bar-home { gap: 12px; }
 .offline-pill { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; color: var(--text-2); background: var(--surface-2); }
@@ -947,7 +1052,7 @@ html[data-dir='down']::view-transition-old(root) { animation-name: out-down; z-i
 .profile-head { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 16px 28px; }
 .profile-head h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
 :is(.profile, .settings) .list.card + .list.card { margin-top: 20px; }
-.version { margin: 36px 0 calc(var(--safe-b) + 24px); text-align: center; font-size: 13px; color: var(--text-3, var(--text-2)); font-variant-numeric: tabular-nums; }
+.version { margin: 28px 0 0; text-align: center; font-size: 13px; color: var(--text-3, var(--text-2)); font-variant-numeric: tabular-nums; }
 
 .join-body { padding-bottom: calc(var(--safe-b) + 24px); }
 .join-head { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 8px 16px 24px; }
@@ -1080,3 +1185,153 @@ input, textarea, [contenteditable] { -webkit-user-select: text; user-select: tex
 
 .no-hits { text-align: center; }
 .tab-av { display: grid; }
+
+/* ---------- install as app ---------- */
+
+#install-banner {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  z-index: 150;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px 0 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+}
+/* The banner's height counts as part of the top safe area: all bars and headers move below it. */
+html.has-install-banner { --safe-t: calc(env(safe-area-inset-top, 0px) + 40px); }
+.install-banner-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 100%; text-align: left; color: inherit; }
+.install-banner-main img { flex: none; border-radius: 6px; }
+.install-banner-main span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.install-banner-main b { flex: none; display: inline-flex; align-items: center; font-weight: 700; }
+.install-banner-x { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: inherit; opacity: 0.8; }
+.install-banner-x .i { width: 16px; height: 16px; }
+/* Before signing in the hint stays: no way to dismiss it yet. */
+html:not(.signed-in) .install-banner-x { display: none; }
+html:not(.signed-in) #install-banner { padding-right: 12px; }
+.install-none { margin: 0 20px 12px; font-size: 16px; }
+.install-steps { margin: 0 20px 12px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
+.install-step { display: flex; align-items: flex-start; gap: 12px; font-size: 17px; line-height: 1.45; }
+.install-label > b { font-weight: 650; }
+.install-label > span:not(.install-glyph) { color: var(--text-2); }
+.install-n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 700; }
+.install-glyph { display: inline-grid; place-items: center; vertical-align: -6px; width: 26px; height: 26px; margin: 0 5px 0 3px; border-radius: 8px; background: var(--surface-2); color: var(--accent); font-size: 17px; font-weight: 700; }
+.install-glyph .i { width: 16px; height: 16px; }
+
+
+/* iOS 26 installed app (WebKit bug 301108): while the document is shorter than the screen, the viewport starts
+   short by the status bar (797 instead of 844) and nothing is drawn below it, so the tab bar sits too high until
+   a scroll. A document at least one large viewport tall gets the full screen from the first frame. CSS rather than
+   JS so it applies before any script runs. */
+@media (display-mode: standalone) {
+  html { min-height: 100vh; min-height: 100lvh; }
+}
+
+/* Side by side, cancel left and the destructive one right (iOS order); close to the bottom edge. */
+.confirm-actions { display: flex; gap: 10px; margin: 2px 16px 0; }
+.confirm-actions .btn { flex: 1; min-width: 0; margin: 0; }
+.sheet.confirm .sheet-body { padding-bottom: 0; }
+.sheet.confirm { padding-bottom: max(12px, calc(var(--safe-b) - 8px)); }
+/* The confirming button is solid red: clearly the destructive choice. */
+.confirm-actions .btn.danger { background: var(--neg); color: #fff; }
+.btn.ghost { background: var(--surface-2); color: var(--text); }
+
+/* Note and receipt on the expense form: shown as content below the chips, not squeezed into the chip row. */
+.attach { display: flex; gap: 10px; margin: 18px 20px 0; }
+.attach-note {
+  flex: 1;
+  min-width: 0;
+  min-height: 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  text-align: left;
+}
+.attach-label { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 650; color: var(--text-2); }
+.attach-label .i { width: 15px; height: 15px; }
+.attach-text { font-size: 16px; line-height: 1.35; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.attach-photo { position: relative; flex: none; width: 104px; height: 104px; border-radius: 16px; overflow: hidden; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--sep); }
+.attach:not(.both) .attach-photo { width: 100%; height: 180px; }
+.attach-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.attach-badge { position: absolute; left: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 99px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 12px; font-weight: 600; }
+.attach-badge .i { width: 13px; height: 13px; }
+.attach-note:active, .attach-photo:active { opacity: 0.8; }
+
+
+/* iOS's own bounce at the top of a group shows the root background (html and body, as for the full-screen
+   sheets): in the upper half of the page it takes the colour of the header's top edge (--over-top, group.js).
+   The page itself keeps its colour, so that root colour is only seen in the bounce gap. */
+@media (max-width: 640px) { html.g-top, html.g-top body { background: var(--over-top, var(--bg)); } } /* wider: page is narrower than the screen */
+.screen.group { background: var(--bg); }
+/* The photo's top edge blurs and fades into the colour of the bounce gap (--over-top, remembered per photo in
+   group.js), so header and gap meet without a seam: a narrow band behind the status bar. The blur is a blurred twin
+   of the photo, faded out downwards (a plain filter: there from the first frame). The cover is its own stacking
+   context, so the title stays on top. */
+.g-head.has-photo > .g-cover { isolation: isolate; }
+.g-cover-blur {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  filter: blur(4px);
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(var(--safe-t) + 15px), rgba(0, 0, 0, 0.5) calc(var(--safe-t) + 45px), transparent calc(var(--safe-t) + 80px));
+  mask-image: linear-gradient(180deg, #000 0, #000 calc(var(--safe-t) + 15px), rgba(0, 0, 0, 0.5) calc(var(--safe-t) + 45px), transparent calc(var(--safe-t) + 80px));
+}
+.g-head.has-photo > .g-cover::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(var(--safe-t) + 80px);
+  z-index: 2;
+  /* eased (many stops), so the colour fades out without a visible edge */
+  background: linear-gradient(180deg,
+    var(--over-top, #000) 0%,
+    color-mix(in srgb, var(--over-top, #000) 85%, transparent) 15%,
+    color-mix(in srgb, var(--over-top, #000) 62%, transparent) 32%,
+    color-mix(in srgb, var(--over-top, #000) 38%, transparent) 50%,
+    color-mix(in srgb, var(--over-top, #000) 18%, transparent) 68%,
+    color-mix(in srgb, var(--over-top, #000) 5%, transparent) 85%,
+    transparent 100%);
+}
+
+/* While the page scrolls up, the photo moves at half speed, so it stays centred in the part of the header
+   still visible (header 0 … head-h − scroll; centre needs a shift of scroll / 2). Driven by the scroll itself.
+   The bar's background copy then shows the photo's middle strip, the part that ends up under the bar. */
+@supports (animation-timeline: scroll()) {
+  header.g-head.has-photo > .g-cover {
+    animation: cover-centre linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 var(--head-h, 300px);
+  }
+  /* The copy moves exactly like the real header with its photo (header −scroll, photo +scroll/2), so while the
+     bar fades in it shows the very same pixels: no switch. */
+  .g-bar-bg .g-head-copy.has-photo {
+    top: 0;
+    animation: copy-follow linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 var(--head-h, 300px);
+  }
+  /* As the bar takes over, its photo blurs (scroll-driven): sharp while it matches the header, soft once it is the
+     bar. Scaled a bit so the blur does not fade out at the edges. */
+  .g-bar-bg .g-head-copy.has-photo .g-cover img:not(.g-cover-blur) {
+    animation: bar-blur linear both;
+    animation-timeline: scroll(root);
+    animation-range: calc(var(--head-h, 300px) - var(--bar-h) - 30px) calc(var(--head-h, 300px) - var(--bar-h) + 50px);
+  }
+}
+@keyframes bar-blur { from { filter: blur(0); scale: 1; } to { filter: blur(8px); scale: 1.06; } }
+@keyframes copy-follow { from { translate: 0 0; } to { translate: 0 calc(var(--head-h, 300px) / -2); } }
+@keyframes cover-centre { from { translate: 0 0; } to { translate: 0 calc(var(--head-h, 300px) / 2); } }
+
+/* No visible scrollbars anywhere (page, sheets, lists); scrolling itself is unchanged. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
