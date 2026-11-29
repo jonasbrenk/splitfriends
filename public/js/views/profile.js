@@ -8,6 +8,7 @@ import { promptText } from '../ui/pickers.js';
 import { openSheet } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
 import { VERSION } from '../version.js';
+import { isTestHost, seedDemo } from '../dev-seed.js';
 
 function passwordSheet() {
   return openSheet({
@@ -63,6 +64,7 @@ export default {
           <li><button class="row accent-text" data-logout><span class="row-main row-title">Abmelden</span></button></li>
           <li><button class="row danger-text" data-logout-all><span class="row-main row-title">Überall abmelden</span></button></li>
         </ul>
+        ${isTestHost() ? html`<ul class="list card"><li><button class="row" data-seed><span class="row-main row-title">Testdaten laden</span></button></li></ul>` : ''}
         <p class="version">splitfriends ${VERSION}</p>
       </div>`;
   },
@@ -73,6 +75,11 @@ export default {
       if (name) await store.rename(name).catch(() => toast('Keine Verbindung'));
     });
     on('[data-password]', passwordSheet);
+    on('[data-seed]', () => {
+      seedDemo();
+      toast('Testdaten geladen');
+      navigate('/', { dir: 'back' });
+    });
     on('[data-logout]', async () => {
       await store.logout();
       navigate('/willkommen', { replace: true, dir: 'down' });

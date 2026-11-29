@@ -331,8 +331,14 @@ ul { margin: 0; padding: 0; list-style: none; }
 .has-photo .g-people { background: rgba(0, 0, 0, 0.35); }
 .has-photo .g-people .av { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4); }
 
-/* Top bar of a group: transparent with floating buttons over the header; solid with the name once the
-   header has scrolled away (--q 0 → 1, set while scrolling). */
+/* Group header: scrolls up until a bar-high strip is left, which stays pinned as the top bar. The strip is
+   the header itself (photo or colour), blurred as it collapses (--q) – no separate overlay. */
+.g-head {
+  position: sticky;
+  top: calc(var(--bar-h) - var(--head-h, 300px));
+  z-index: 10;
+}
+.g-cover { transform: scale(calc(1 + var(--q, 0) * 0.08)); filter: blur(calc(var(--q, 0) * 14px)) saturate(calc(1 + var(--q, 0) * 0.3)); }
 .g-title { opacity: calc(1 - var(--t, 0)); }
 .g-bar {
   position: fixed;
@@ -345,43 +351,10 @@ ul { margin: 0; padding: 0; list-style: none; }
   align-items: center;
   gap: 8px;
   padding: calc(var(--safe-t) + 8px) 12px 8px;
-  --btn-bg: rgba(255, 255, 255, 0.78);
-  --btn-fg: #16171a;
+  pointer-events: none;
 }
-.g-bar.on-photo { --btn-bg: rgba(0, 0, 0, 0.38); --btn-fg: #fff; }
-@media (prefers-color-scheme: dark) { .g-bar { --btn-bg: rgba(40, 40, 44, 0.7); --btn-fg: #fff; } }
-.g-bar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  opacity: var(--q, 0);
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  box-shadow: 0 0.5px 0 var(--sep);
-}
-.g-bar .icon-btn.glass {
-  position: relative;
-  isolation: isolate;
-  background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  color: var(--btn-fg);
-  transition: color 0.2s, transform 0.2s var(--ease);
-}
-.g-bar .icon-btn.glass::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--btn-bg);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  opacity: calc(1 - var(--q, 0));
-}
-.g-bar.scrolled .icon-btn.glass { color: var(--text); }
+.g-bar > * { pointer-events: auto; }
+.g-bar.on-photo .icon-btn.glass { background: rgba(0, 0, 0, 0.32); color: #fff; }
 .compact-title {
   flex: 1;
   text-align: center;
@@ -390,7 +363,9 @@ ul { margin: 0; padding: 0; list-style: none; }
   overflow: hidden;
   text-overflow: ellipsis;
   opacity: var(--q, 0);
+  transform: translateY(calc((1 - var(--q, 0)) * 6px));
 }
+.g-bar.on-photo .compact-title { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3); }
 
 .g-summary {
   position: relative;

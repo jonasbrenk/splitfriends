@@ -326,8 +326,8 @@ export function groupView(tab) {
         root.querySelector(`.swipe[data-id="${flash}"]`)?.classList.add('flash');
       }
 
-      // Native-style collapse: everything scrolls normally. The large title fades out just before it would
-      // touch the bar (--t); once the header has scrolled away, the bar turns solid with the name (--q).
+      // The header scrolls up until only a bar-high strip of it is left; that strip stays pinned and becomes
+      // the bar (the photo itself, blurred). --t fades the large title out, --q blurs and shows the name.
       const bar = root.querySelector('.g-bar');
       const head = root.querySelector('.g-head');
       const title = root.querySelector('.g-title');
@@ -337,6 +337,7 @@ export function groupView(tab) {
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           const barH = bar.offsetHeight;
+          root.style.setProperty('--head-h', `${head.offsetHeight}px`);
           const solidAt = head.offsetHeight - barH;
           const q = clamp((scrollY - (solidAt - 28)) / 28);
           const t = clamp((scrollY - (title.offsetTop - barH - 36)) / 36);
