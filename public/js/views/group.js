@@ -37,7 +37,7 @@ function header(g, me) {
         <h1>${g.name}</h1>
         <a class="g-people" href="/g/${g.id}/einstellungen">
           <span class="av-stack">${active.slice(0, 4).map((m) => avatar(m, 'xs'))}</span>
-          ${active.length} Personen
+          ${active.length === 1 ? '1 Person' : `${active.length} Personen`}
         </a>
       </div>
     </header>
@@ -236,7 +236,7 @@ function statsTab(g, me) {
                   <span class="cat-row-top"><span>${c.name}</span><span class="strong">${formatMoney(v, cur)}</span></span>
                   <span class="meter"><span class="meter-fill cat-${c.id}-fill" style="--w:${(v / maxCat) * 100}%"></span></span>
                 </span>
-                <span class="sub pct">${Math.round((v / s.total) * 100)} %</span>
+                <span class="sub pct">${Math.round((v / s.total) * 100)}&nbsp;%</span>
               </li>`,
           )}
         </ul>`
@@ -286,6 +286,10 @@ function statsTab(g, me) {
 
 /* ---------- view ---------- */
 
+function tabBody(g, me, tab) {
+  return tab === 'salden' ? balancesTab(g, me) : tab === 'statistik' ? statsTab(g, me) : expensesTab(g, me);
+}
+
 export function groupView(tab) {
   return {
     live: true,
@@ -297,7 +301,7 @@ export function groupView(tab) {
       const g = store.group(params.id);
       if (!g) return notFound;
       const me = store.me(g.id);
-      const body = tab === 'salden' ? balancesTab(g, me) : tab === 'statistik' ? statsTab(g, me) : expensesTab(g, me);
+      const body = tabBody(g, me, tab);
       return html`
         <div class="screen group tab-${tab || 'ausgaben'}">
           ${header(g, me)}
@@ -310,6 +314,10 @@ export function groupView(tab) {
       const g = store.group(params.id);
       if (!g) return;
       countUp(root);
+      const screen = root.querySelector('.screen');
+      const tabsWrap = root.querySelector('.tabs-wrap');
+      const seg = tabsWrap.querySelector('.segmented');
+      const bodyEl = root.querySelector('.tab-body');
 
       // Briefly highlight a just-saved row.
       const flash = sessionStorage.getItem('sf-flash');
@@ -339,20 +347,53 @@ export function groupView(tab) {
       onScroll();
       addEventListener('scroll', onScroll, { passive: true });
 
-      swipeRows(root, (id, row) => {
-        row.classList.add('removing');
-        setTimeout(() => {
-          store.setDeleted(g.id, id, true);
-          toast('Gelöscht', { action: 'Rückgängig', onAction: () => store.setDeleted(g.id, id, false) });
-        }, 220);
-      });
+      const wireBody = () => {
+        swipeRows(bodyEl, (id, row) => {
+          row.classList.add('removing');
+          setTimeout(() => {
+            store.setDeleted(g.id, id, true);
+            toast('Gelöscht', { action: 'Rückgängig', onAction: () => store.setDeleted(g.id, id, false) });
+          }, 220);
+        });
+        bodyEl.querySelectorAll('[data-mine]').forEach((b) =>
+          b.addEventListener('click', () => {
+            statsMine = b.dataset.mine === '1';
+            showTab(current);
+          }),
+        );
+      };
 
-      root.querySelectorAll('[data-mine]').forEach((b) =>
-        b.addEventListener('click', () => {
-          statsMine = b.dataset.mine === '1';
-          navigate(location.pathname, { replace: true, dir: 'tab' });
+      // Tabs switch in place: header, photo and scroll position stay; only the content below changes.
+      let current = tab;
+      const showTab = (t) => {
+        const fresh = store.group(params.id);
+        if (!fresh) return;
+        const switching = t !== current;
+        current = t;
+        const i = TABS.findIndex(([x]) => x === t);
+        seg.style.setProperty('--i', i);
+        seg.querySelectorAll('[role=tab]').forEach((a, k) => a.setAttribute('aria-selected', String(k === i)));
+        screen.className = `screen group tab-${t || 'ausgaben'}`;
+        history.replaceState(history.state, '', `/g/${fresh.id}${t ? `/${t}` : ''}`);
+        // If the list was scrolled, start the new tab right below the sticky tabs.
+        const top = bodyEl.offsetTop - tabsWrap.offsetHeight - bar.offsetHeight; // sticky offsetTop moves, the body's doesn't
+        if (switching && scrollY > top) scrollTo(0, top);
+        bodyEl.innerHTML = tabBody(fresh, store.me(fresh.id), t);
+        if (switching) {
+          bodyEl.classList.remove('tab-in');
+          void bodyEl.offsetWidth;
+          bodyEl.classList.add('tab-in');
+        }
+        wireBody();
+      };
+      seg.querySelectorAll('[role=tab]').forEach((a, k) =>
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (TABS[k][0] !== current) showTab(TABS[k][0]);
         }),
       );
+      wireBody();
       return () => {
         removeEventListener('scroll', onScroll);
         cancelAnimationFrame(frame);

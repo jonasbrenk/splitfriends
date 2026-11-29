@@ -65,7 +65,17 @@ function render(dir, keepY) {
   const update = () => {
     current?.cleanup?.();
     const root = app();
+    // Keep already-loaded images (e.g. the group photo) so a refresh never makes them flash.
+    const loaded = new Map([...root.querySelectorAll('img')].filter((i) => i.complete).map((i) => [i.getAttribute('src'), i]));
     root.innerHTML = view.render(ctx);
+    for (const img of root.querySelectorAll('img')) {
+      const old = loaded.get(img.getAttribute('src'));
+      if (old) {
+        old.className = img.className;
+        img.replaceWith(old);
+        loaded.delete(img.getAttribute('src'));
+      }
+    }
     root.dataset.kind = kind;
     scrollTo(0, y);
     current = { view, ctx, cleanup: view.mount?.(root, ctx) };
