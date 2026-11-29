@@ -326,22 +326,23 @@ export function groupView(tab) {
         root.querySelector(`.swipe[data-id="${flash}"]`)?.classList.add('flash');
       }
 
-      // The bar grows out of the header: --p runs 0 → 1 while the header scrolls away.
+      // Native-style collapse: everything scrolls normally. The large title fades out just before it would
+      // touch the bar (--t); once the header has scrolled away, the bar turns solid with the name (--q).
       const bar = root.querySelector('.g-bar');
       const head = root.querySelector('.g-head');
-      // --t: the large title trails the scroll at half speed and is gone before it reaches the bar.
       const title = root.querySelector('.g-title');
-      const fadeEnd = Math.max(40, (title.offsetTop - bar.offsetHeight + 16) / 0.5);
+      const clamp = (v) => Math.min(1, Math.max(0, v));
       let frame = 0;
       const onScroll = () => {
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
-          const range = Math.max(1, head.offsetHeight - bar.offsetHeight);
-          const p = Math.min(1, Math.max(0, scrollY / range));
-          root.style.setProperty('--p', p.toFixed(3));
-          root.style.setProperty('--t', Math.min(1, Math.max(0, scrollY / fadeEnd)).toFixed(3));
-          root.style.setProperty('--ty', `${Math.min(scrollY, fadeEnd) * 0.5}px`);
-          bar.classList.toggle('scrolled', p >= 1);
+          const barH = bar.offsetHeight;
+          const solidAt = head.offsetHeight - barH;
+          const q = clamp((scrollY - (solidAt - 28)) / 28);
+          const t = clamp((scrollY - (title.offsetTop - barH - 36)) / 36);
+          root.style.setProperty('--q', q.toFixed(3));
+          root.style.setProperty('--t', t.toFixed(3));
+          bar.classList.toggle('scrolled', q > 0.5);
         });
       };
       onScroll();
