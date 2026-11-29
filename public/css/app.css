@@ -365,6 +365,9 @@ ul { margin: 0; padding: 0; list-style: none; }
    header scrolls away (--d). No separate colour, no seam: at the top it is pixel-identical to the header. */
 .g-bar-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .g-head-ghost { position: absolute; top: 0; left: 0; right: 0; height: var(--head-h, 300px); min-height: 0; padding: 0; }
+/* No background colour on anything fixed at the top: iOS 26 paints the notch area with it. */
+.g-head-ghost.has-photo { background-color: transparent; }
+.g-head-ghost:not(.has-photo) { background-color: transparent; }
 .g-bar-bg::after {
   content: '';
   position: absolute;
