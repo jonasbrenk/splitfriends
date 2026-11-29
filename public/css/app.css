@@ -305,7 +305,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   mask-image: linear-gradient(180deg, #000 45%, transparent 100%);
   opacity: 0.75;
 }
-.g-head.has-photo { min-height: calc(var(--safe-t) + 300px); color: #fff; background: #000; }
+.g-head.has-photo { min-height: calc(var(--safe-t) + 300px); color: #fff; background: var(--gc); }
 .g-head.has-photo .g-cover::after {
   content: '';
   position: absolute;
@@ -332,13 +332,12 @@ ul { margin: 0; padding: 0; list-style: none; }
 .has-photo .g-people .av { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4); }
 
 /* Group header: scrolls up until a bar-high strip is left, which stays pinned as the top bar. The strip is
-   the header itself (photo or colour), blurred as it collapses (--q) – no separate overlay. */
+   the header itself (photo or colour) – no separate overlay, no own blur (iOS blurs it behind the status bar). */
 .g-head {
   position: sticky;
   top: calc(var(--bar-h) - var(--head-h, 300px));
   z-index: 10;
 }
-.g-cover { transform: scale(calc(1 + var(--q, 0) * 0.08)); filter: blur(calc(var(--q, 0) * 14px)) saturate(calc(1 + var(--q, 0) * 0.3)); }
 .g-title { opacity: calc(1 - var(--t, 0)); }
 .g-bar {
   position: fixed;
