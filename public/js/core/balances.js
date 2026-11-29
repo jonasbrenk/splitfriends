@@ -27,13 +27,6 @@ export function ownEffect(e, memberId) {
   return { involved: paid > 0 || owes > 0, net: paid - owes };
 }
 
-/** What an expense means for one member, in the group currency. */
-export function effectFor(e, memberId) {
-  const paid = e.paidBy === memberId ? e.base : 0;
-  const owes = e.shares[memberId] ?? 0;
-  return { involved: paid > 0 || owes > 0, net: paid - owes };
-}
-
 /** Direct debts between pairs, netted per pair (who owes whom without simplification). */
 export function pairwise(group) {
   const owe = new Map(); // "a>b" → cents a owes b

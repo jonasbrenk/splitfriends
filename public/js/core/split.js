@@ -1,7 +1,5 @@
 // Splitting an amount between members. Pure functions, no DOM.
 
-export const SPLIT_MODES = ['equal', 'exact', 'percent', 'shares'];
-
 export function hash(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {

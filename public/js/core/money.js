@@ -27,12 +27,6 @@ export function formatMoney(cents, currency, { sign = false } = {}) {
   return `${cents > 0 ? '+' : '−'}${text}`;
 }
 
-/** 1234 → "+12,34", −1234 → "−12,34" (no currency). */
-export function formatSigned(cents) {
-  const t = formatAmount(Math.abs(cents));
-  return cents > 0 ? `+${t}` : cents < 0 ? `−${t}` : t;
-}
-
 const plain = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** 1234 → "12,34" */
 export function formatAmount(cents) {

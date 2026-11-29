@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { allocate, checkSplit, splitShares } from '../public/js/core/split.js';
 import { balances, settle } from '../public/js/core/balances.js';
-import { parseAmount, formatSigned } from '../public/js/core/money.js';
+import { parseAmount } from '../public/js/core/money.js';
 import { buildExpense, buildPayment } from '../public/js/core/expense.js';
 import { suggestCategory } from '../public/js/core/categories.js';
 
@@ -45,7 +45,6 @@ test('parseAmount', () => {
   assert.equal(parseAmount('1.234,56'), 123456);
   assert.equal(parseAmount('12.50'), 1250);
   assert.equal(parseAmount('abc'), null);
-  assert.equal(formatSigned(-1234), '−12,34');
 });
 
 test('suggestCategory', () => {
