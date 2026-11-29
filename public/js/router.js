@@ -26,10 +26,17 @@ function match(path) {
   return match('/');
 }
 
+let interceptor = null;
+/** `fn()` runs after the URL changed and before rendering; returning true skips rendering (e.g. full reload). */
+export function interceptNavigation(fn) {
+  interceptor = fn;
+}
+
 export function navigate(to, { replace = false, dir } = {}) {
   scrolls.set(index, scrollY);
   if (replace) history.replaceState({ i: index }, '', to);
   else history.pushState({ i: ++index }, '', to);
+  if (interceptor?.()) return;
   render(dir ?? (replace ? 'none' : 'forward'), replace ? scrollY : undefined);
 }
 
@@ -103,6 +110,7 @@ export function start() {
     scrolls.set(index, scrollY);
     const dir = e.hasUAVisualTransition ? 'none' : i < index ? 'back' : 'forward';
     index = i;
+    if (interceptor?.()) return;
     render(dir, dir === 'back' || dir === 'none' ? (scrolls.get(i) ?? 0) : 0);
   });
 

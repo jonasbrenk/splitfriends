@@ -24,6 +24,8 @@ self.addEventListener('install', (event) => {
           await cache.put(path, new Response(await res.blob(), { status: 200, headers }));
         }),
       );
+      // Complete download → take over at once; the page decides when to reload.
+      await self.skipWaiting();
     })(),
   );
 });
@@ -37,9 +39,6 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-self.addEventListener('message', (event) => {
-  if (event.data === 'activate') self.skipWaiting();
-});
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;

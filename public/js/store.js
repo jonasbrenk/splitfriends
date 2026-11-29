@@ -14,14 +14,14 @@ let outbox = []; // { id, gid, kind: 'create' | 'op', ... }
 let order = []; // group ids, newest first
 const views = new Map(); // gid → group with pending ops applied
 let syncing = null;
+let saving = Promise.resolve();
 let online = navigator.onLine;
 
 const now = () => new Date().toISOString();
 
 function changed() {
   views.clear();
-  if (remember) db.set('state', { user, server, outbox, order }).catch(() => {});
-  else db.clear().catch(() => {});
+  saving = (remember ? db.set('state', { user, server, outbox, order }) : db.clear()).catch(() => {});
   subs.forEach((fn) => fn());
 }
 
@@ -165,6 +165,8 @@ export const store = {
   },
 
   sync,
+  /** Resolves once the latest state is written to the device. */
+  saved: () => saving,
   user: () => user,
   online: () => online,
   pending: () => outbox.length,

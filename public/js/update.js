@@ -1,40 +1,60 @@
-// Silent app updates. The service worker installs a new version in the background; it is switched on
-// only when nobody notices: while the app is in the background, or right at a cold start.
-const started = performance.now();
+// App updates with fixed rules:
+// - check on every start, every return to the foreground and every 5 minutes;
+// - the service worker downloads the new version in the background and takes over as soon as it is complete;
+// - the page then reloads at once if the user has not touched anything since opening the app,
+//   otherwise at the next page change (never inside an open popup or while typing);
+// - afterwards a short "App aktualisiert".
+import { interceptNavigation } from './router.js';
+import { store } from './store.js';
+import { toast } from './ui/toast.js';
+
+const FLAG = 'sf-updated';
+let pending = false;
+let touchedSinceOpen = false;
+
+const busy = () => !!document.querySelector('.sheet-wrap, .cropper, .viewer') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName);
+
+async function reload() {
+  if (!pending) return;
+  pending = false;
+  sessionStorage.setItem(FLAG, '1');
+  await store.saved(); // nothing typed or queued gets lost
+  location.reload();
+}
 
 export function registerUpdates() {
+  if (sessionStorage.getItem(FLAG)) {
+    sessionStorage.removeItem(FLAG);
+    setTimeout(() => toast('App aktualisiert'), 600);
+  }
   if (!('serviceWorker' in navigator) || ['localhost', '127.0.0.1'].includes(location.hostname)) return;
+
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return; // first install: this page is already current
+    pending = true;
+    if (document.visibilityState === 'hidden' || (!touchedSinceOpen && !busy())) reload();
+  });
+
+  // The next page change loads the new version (the URL is already set, so a reload lands there).
+  interceptNavigation(() => {
+    if (!pending || busy()) return false;
+    reload();
+    return true;
+  });
+
+  addEventListener('pointerdown', () => (touchedSinceOpen = true), { capture: true, passive: true });
+
   navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
-    const activate = () => {
-      const fresh = performance.now() - started < 4000;
-      if (reg.waiting && (document.visibilityState === 'hidden' || fresh)) reg.waiting.postMessage('activate');
-    };
     const check = () => reg.update().catch(() => {});
-    reg.addEventListener('updatefound', () => {
-      reg.installing?.addEventListener('statechange', activate);
-    });
-    activate();
-    let last = 0;
     document.addEventListener('visibilitychange', () => {
-      activate();
-      if (document.visibilityState === 'visible' && Date.now() - last > 60_000) {
-        last = Date.now();
+      if (document.visibilityState === 'hidden') {
+        reload(); // leaving the app: switch now, the next open is current
+      } else {
+        touchedSinceOpen = false; // back in the app counts as a fresh open
         check();
       }
     });
-    setInterval(check, 30 * 60_000);
-  });
-
-  // The new version took over: reload now if nobody sees it, otherwise as soon as the app is hidden.
-  let reloading = false;
-  const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return;
-    const go = () => {
-      reloading = true;
-      location.reload();
-    };
-    if (document.visibilityState === 'hidden' || performance.now() - started < 4000) go();
-    else document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && go(), { once: true });
+    setInterval(() => document.visibilityState === 'visible' && check(), 5 * 60_000);
   });
 }
