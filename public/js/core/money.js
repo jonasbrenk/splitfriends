@@ -9,9 +9,13 @@ export const CURRENCIES = Intl.supportedValuesOf('currency')
   .sort((a, b) => NAMES.of(a).localeCompare(NAMES.of(b), 'de'));
 
 const cache = new Map();
+/** Short local symbols ("S/", "€", "$"). A bare "$" is kept for USD only; other dollars/pesos show the code. */
 function formatter(currency) {
   if (!cache.has(currency)) {
-    cache.set(currency, new Intl.NumberFormat('de-DE', { style: 'currency', currency }));
+    const narrow = new Intl.NumberFormat('de-DE', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' });
+    const sym = narrow.formatToParts(0).find((p) => p.type === 'currency')?.value;
+    const ambiguous = sym === '$' && currency !== 'USD';
+    cache.set(currency, ambiguous ? new Intl.NumberFormat('de-DE', { style: 'currency', currency, currencyDisplay: 'code' }) : narrow);
   }
   return cache.get(currency);
 }

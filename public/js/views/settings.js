@@ -87,7 +87,7 @@ export default {
           </li>
           <li>
             <button class="row" data-currency ${hasExpenses ? 'disabled' : ''}>
-              <span class="row-main row-title">Währung</span><span class="row-end sub">${g.currency}</span>${hasExpenses ? '' : icon('chevron', 'row-chevron')}
+              <span class="row-main"><span class="row-title">Gruppenwährung</span><span class="sub">Alle Schulden werden darin berechnet</span></span><span class="row-end sub">${g.currency}</span>${hasExpenses ? '' : icon('chevron', 'row-chevron')}
             </button>
           </li>
         </ul>
@@ -100,7 +100,7 @@ export default {
                 <button class="row ${m.archived ? 'dim' : ''}" data-member="${m.id}">
                   ${avatar(m, 'sm')}
                   <span class="row-main"><span class="row-title">${m.name}${m.id === me ? html` <span class="tag">Du</span>` : ''}</span></span>
-                  <span class="row-end">${bal[m.id] ? owed(bal[m.id], null, m.id === me) : ''}</span>
+                  <span class="row-end">${bal[m.id] ? owed(bal[m.id], g.currency, m.id === me) : ''}</span>
                 </button>
               </li>`,
           )}

@@ -2,8 +2,8 @@
 import { html } from '../ui/html.js';
 import { icon } from '../ui/icons.js';
 import { avatar, catTile, owed, memberName, dayLabel, GROUP_COLORS } from '../ui/bits.js';
-import { formatMoney, formatAmount } from '../core/money.js';
-import { balances, ownEffect, transfers as groupTransfers, live, stats } from '../core/balances.js';
+import { formatMoney } from '../core/money.js';
+import { balances, effectFor, transfers as groupTransfers, live, stats } from '../core/balances.js';
 import { CATEGORIES } from '../core/categories.js';
 import { store } from '../store.js';
 import { navigate } from '../router.js';
@@ -71,7 +71,7 @@ function summary(g, me) {
               return html`<a href="/g/${g.id}/zahlung?von=${t.from}&an=${t.to}&betrag=${t.amount}">
                 ${avatar(other, 'sm')}
                 <span class="grow">${t.from === me ? `an ${other.name}` : `von ${other.name}`}</span>
-                <span class="amt-plain">${formatAmount(t.amount)}</span>
+                <span class="amt-plain">${formatMoney(t.amount, g.currency)}</span>
                 ${icon('chevron', 'row-chevron')}
               </a>`;
             })}
@@ -103,17 +103,17 @@ function expenseRow(g, e, me) {
     sub = 'Zahlung';
   } else {
     title = e.title;
-    const paid = e.currency === g.currency ? formatAmount(e.amount) : formatMoney(e.amount, e.currency);
-    sub = e.paidBy === me ? `Du hast ${paid} bezahlt` : `${payer} hat ${paid} bezahlt`;
+    const paid = formatMoney(e.amount, e.currency);
+    sub = e.paidBy === me ? `Du zahltest ${paid}` : `${payer} zahlte ${paid}`;
   }
-  const fx = me ? ownEffect(e, me) : { involved: false, net: 0 };
-  const cur = e.currency === g.currency ? null : e.currency;
+  // What it means for me, always in the group currency (foreign amounts converted).
+  const fx = me ? effectFor(e, me) : { involved: false, net: 0 };
   let right;
   const to = e.type === 'payment' ? Object.keys(e.shares)[0] : null;
   if (e.type === 'payment' && (e.paidBy === me || to === me))
-    right = html`<span class="eff-label">${e.paidBy === me ? 'gezahlt' : 'erhalten'}</span><span class="amt">${formatAmount(e.base)}</span>`;
+    right = html`<span class="eff-label">${e.paidBy === me ? 'gezahlt' : 'erhalten'}</span><span class="amt">${formatMoney(e.base, g.currency)}</span>`;
   else if (!fx.involved) right = html`<span class="sub">nicht beteiligt</span>`;
-  else right = owed(fx.net, cur);
+  else right = owed(fx.net, g.currency);
 
   return html`
     <li class="swipe" data-id="${e.id}">
@@ -170,7 +170,7 @@ function balancesTab(g, me) {
                   <span class="row-main">
                     <span class="row-title">${name(t.from)} ${icon('arrow', 'inline muted')} ${name(t.to)}</span>
                   </span>
-                  <span class="row-end strong">${formatAmount(t.amount)}</span>
+                  <span class="row-end strong">${formatMoney(t.amount, g.currency)}</span>
                   ${icon('chevron', 'row-chevron')}
                 </a>
               </li>`,
@@ -190,7 +190,7 @@ function balancesTab(g, me) {
             <span class="bar-track">
               <span class="bar-fill ${v >= 0 ? 'pos' : 'neg'}" style="--w:${w}%"></span>
             </span>
-            <span class="row-end bar-amt">${owed(v, null, m.id === me)}</span>
+            <span class="row-end bar-amt">${owed(v, g.currency, m.id === me)}</span>
           </li>`;
       })}
     </ul>`;

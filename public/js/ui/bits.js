@@ -1,7 +1,7 @@
 // Small shared UI pieces: avatars, group tiles, amounts, dates.
 import { html } from './html.js';
 import { hash } from '../core/split.js';
-import { formatMoney, formatAmount } from '../core/money.js';
+import { formatMoney } from '../core/money.js';
 import { category } from '../core/categories.js';
 import { icon } from './icons.js';
 
@@ -42,7 +42,7 @@ export function catTile(id, cls = '') {
   return html`<span class="cat cat-${c.id} ${cls}">${icon(c.icon)}</span>`;
 }
 
-const money = (cents, currency) => (currency ? formatMoney(Math.abs(cents), currency) : formatAmount(Math.abs(cents)));
+const money = (cents, currency) => formatMoney(Math.abs(cents), currency);
 
 /** "du bekommst" / "du schuldest" (or "bekommt" / "schuldet") for a balance. */
 export function owedLabel(cents, you = true) {
@@ -50,15 +50,15 @@ export function owedLabel(cents, you = true) {
   return cents > 0 ? 'bekommt' : 'schuldet';
 }
 
-/** Stacked label + amount for row ends, coloured, never signed. currency=null: plain number. */
-export function owed(cents, currency = null, you = true) {
+/** Stacked label + amount for row ends, coloured, never signed. */
+export function owed(cents, currency, you = true) {
   if (cents === 0) return html`<span class="sub">ausgeglichen</span>`;
   const tone = cents > 0 ? 'pos' : 'neg';
   return html`<span class="eff-label ${tone}">${owedLabel(cents, you)}</span><span class="amt ${tone}">${money(cents, currency)}</span>`;
 }
 
 /** Inline: "du bekommst 7,50 PEN" with the amount coloured. */
-export function owedInline(cents, currency = null, you = true) {
+export function owedInline(cents, currency, you = true) {
   const tone = cents > 0 ? 'pos' : 'neg';
   return html`${owedLabel(cents, you)} <span class="amt ${tone}">${money(cents, currency)}</span>`;
 }
