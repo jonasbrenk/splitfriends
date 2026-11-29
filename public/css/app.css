@@ -359,18 +359,19 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .g-bar.on-photo { --btn-bg: rgba(0, 0, 0, 0.38); --btn-fg: #fff; }
 @media (prefers-color-scheme: dark) { .g-bar { --btn-bg: rgba(40, 40, 44, 0.7); --btn-fg: #fff; } }
-.g-bar::before {
+/* Bar background = the top of the header itself (same image/emoji at the same place), greyed out as the
+   header scrolls away (--d). No separate colour, no seam: at the top it is pixel-identical to the header. */
+.g-bar-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.g-head-ghost { position: absolute; top: 0; left: 0; right: 0; height: var(--head-h, 300px); min-height: 0; padding: 0; }
+.g-bar-bg::after {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: -1;
-  opacity: var(--q, 0);
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  box-shadow: 0 0.5px 0 var(--sep);
-  transition: opacity 0.2s;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  opacity: var(--d, 0);
 }
+.g-bar.on-photo .g-bar-bg::after { background: rgba(0, 0, 0, 0.42); }
+.g-bar-bg .g-cover { filter: grayscale(calc(var(--d, 0) * 0.6)); }
 .g-bar .icon-btn.glass {
   position: relative;
   isolation: isolate;
@@ -389,10 +390,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   background: var(--btn-bg);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
-  opacity: calc(1 - var(--q, 0));
-  transition: opacity 0.2s;
 }
-.g-bar.scrolled .icon-btn.glass { color: var(--text); }
 .compact-title {
   flex: 1;
   text-align: center;
@@ -403,6 +401,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   opacity: var(--q, 0);
   transition: opacity 0.2s;
 }
+.g-bar.on-photo .compact-title { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35); }
 
 .g-summary {
   position: relative;

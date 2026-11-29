@@ -42,6 +42,11 @@ function header(g, me) {
       </div>
     </header>
     <nav class="g-bar ${g.photo ? 'on-photo' : ''}">
+      <div class="g-bar-bg" aria-hidden="true">
+        <div class="g-head g-head-ghost ${g.photo ? 'has-photo' : ''}" style="--g:${color[0]};--g-dark:${color[1]}">
+          <div class="g-cover">${g.photo ? html`<img src="${g.photo}" alt="">` : html`<span class="g-emoji">${g.emoji}</span>`}</div>
+        </div>
+      </div>
       <a class="icon-btn glass" href="/" data-back="/" aria-label="Zurück">${icon('back')}</a>
       <span class="compact-title" aria-hidden="true">${g.name}</span>
       <a class="icon-btn glass" href="/g/${g.id}/verlauf" aria-label="Verlauf">${icon('clock')}</a>
@@ -339,8 +344,13 @@ export function groupView(tab) {
         frame = requestAnimationFrame(() => {
           const barH = bar.offsetHeight;
           const t = clamp((scrollY - (title.offsetTop - barH - 36)) / 36);
-          // Bar background only once the header is completely under the bar: never a band over the photo.
-          const q = scrollY >= head.offsetHeight - barH - 1 ? 1 : 0;
+          // The bar keeps the top of the header image as its background; it greys out as the header goes (--d),
+          // the name appears once the header is completely under the bar (--q).
+          const range = head.offsetHeight - barH;
+          const d = clamp(scrollY / range);
+          const q = scrollY >= range - 1 ? 1 : 0;
+          root.style.setProperty('--head-h', `${head.offsetHeight}px`);
+          root.style.setProperty('--d', d.toFixed(3));
           root.style.setProperty('--t', t.toFixed(3));
           root.style.setProperty('--q', q);
           bar.classList.toggle('scrolled', q === 1);
