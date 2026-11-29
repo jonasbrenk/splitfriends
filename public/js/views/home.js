@@ -41,7 +41,7 @@ function card(g) {
       ${groupTile(g)}
       <span class="group-card-main">
         <span class="group-card-name">${g.name}</span>
-        <span class="sub">${active} Personen</span>
+        <span class="sub">${active === 1 ? '1 Person' : `${active} Personen`}</span>
       </span>
       <span class="group-card-bal row-end">${owed(b, g.currency)}</span>
     </a>`;
@@ -55,10 +55,11 @@ export default {
       <div class="screen home">
         <header class="bar bar-home">
           <a class="profile-btn pressable" href="/profil" aria-label="Profil">${avatar(store.user(), 'sm')}</a>
-          <h1 class="large-title">Gruppen</h1>
+          <span class="compact-title" aria-hidden="true">Gruppen</span>
           ${store.online() ? '' : html`<span class="offline-pill">${icon('wifiOff')}Offline</span>`}
           <a class="icon-btn filled" href="/neu" aria-label="Neue Gruppe">${icon('plus')}</a>
         </header>
+        <h1 class="large-title home-title">Gruppen</h1>
         ${groups.length
           ? html`${hero(groups)}<div class="group-list">${groups.map(card)}</div>`
           : html`<div class="empty">
@@ -70,5 +71,16 @@ export default {
   },
   mount(root) {
     countUp(root);
+    // Bar stays; it gets its background and the small title once the large title has scrolled under it.
+    const bar = root.querySelector('.bar-home');
+    const title = root.querySelector('.home-title');
+    const onScroll = () => {
+      const under = (scrollY - (title.offsetTop - bar.offsetHeight)) / title.offsetHeight; // 0 → 1 while it slides under
+      title.style.opacity = String(1 - Math.min(Math.max(under * 1.6, 0), 1));
+      bar.classList.toggle('scrolled', under >= 0.75);
+    };
+    onScroll();
+    addEventListener('scroll', onScroll, { passive: true });
+    return () => removeEventListener('scroll', onScroll);
   },
 };
