@@ -105,22 +105,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .sheet-bar { background: color-mix(in srgb, var(--surface) 85%, transparent); }
 @media (prefers-color-scheme: dark) { .sheet-bar { background: color-mix(in srgb, #101012 85%, transparent); } }
 .bar-title { flex: 1; text-align: center; font-size: 17px; font-weight: 600; }
-.bar-home { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: calc(var(--safe-t) + 8px) 16px 8px; }
-.bar-home::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  opacity: 0;
-  transition: opacity 0.18s;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-}
-.bar-home.scrolled::before { opacity: 1; }
-.bar-home .compact-title { opacity: 0; transform: translateY(6px); transition: opacity 0.18s, transform 0.18s var(--ease); }
-.bar-home.scrolled .compact-title { opacity: 1; transform: none; }
-.home-title { display: block; padding: 0 20px 12px; margin: 0; }
+.bar-home { padding: calc(var(--safe-t) + 12px) 16px 12px; background: color-mix(in srgb, var(--bg) 88%, transparent); }
 .large-title { flex: 1; font-size: 34px; font-weight: 700; letter-spacing: -0.025em; }
 
 .icon-btn {
