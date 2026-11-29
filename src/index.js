@@ -14,8 +14,10 @@ const ID = /^[a-z0-9]{6,32}$/;
 const accounts = (env) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'));
 const group = (env, id) => env.GROUPS.get(env.GROUPS.idFromName(id));
 
-function sessionCookie(token, maxAge = YEAR) {
-  return `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+/** remember: persistent for a year (renewed on use); otherwise only until the app/browser is closed. */
+function sessionCookie(token, { remember = true, clear = false } = {}) {
+  const age = clear ? '; Max-Age=0' : remember ? `; Max-Age=${YEAR}` : '';
+  return `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax${age}`;
 }
 
 const emailHash = (env, email) => {
@@ -69,32 +71,36 @@ async function api(request, env, ctx, path) {
 
   // ---- accounts ----
   if (path === '/api/auth/register' && method === 'POST') {
-    const c = credentials(await body(request, 10_000), true);
-    const r = await accounts(env).register({ emailHash: await emailHash(env, c.email), password: c.password, name: c.name, ip });
+    const b = await body(request, 10_000);
+    const c = credentials(b, true);
+    const remember = b.remember !== false;
+    const r = await accounts(env).register({ emailHash: await emailHash(env, c.email), password: c.password, name: c.name, ip, remember });
     if (r.error === 'taken') throw new HttpError(409, 'Diese E-Mail ist schon registriert');
     if (r.error) throw new HttpError(429, 'Zu viele Versuche. Später nochmal.');
-    return json({ user: r.user }, { headers: { 'set-cookie': sessionCookie(r.token) } });
+    return json({ user: r.user }, { headers: { 'set-cookie': sessionCookie(r.token, { remember }) } });
   }
   if (path === '/api/auth/login' && method === 'POST') {
-    const c = credentials(await body(request, 10_000), false);
-    const r = await accounts(env).login({ emailHash: await emailHash(env, c.email), password: c.password, ip });
+    const b = await body(request, 10_000);
+    const c = credentials(b, false);
+    const remember = b.remember !== false;
+    const r = await accounts(env).login({ emailHash: await emailHash(env, c.email), password: c.password, ip, remember });
     if (r.error === 'limit') throw new HttpError(429, 'Zu viele Versuche. Später nochmal.');
     if (r.error) throw new HttpError(401, 'E-Mail oder Passwort falsch');
-    return json({ user: r.user }, { headers: { 'set-cookie': sessionCookie(r.token) } });
+    return json({ user: r.user }, { headers: { 'set-cookie': sessionCookie(r.token, { remember }) } });
   }
   if (path === '/api/auth/logout' && method === 'POST') {
     const s = await auth(request, env);
     if (s) await accounts(env).logout(s.tokenHash);
-    return json({ ok: true }, { headers: { 'set-cookie': sessionCookie('', 0) } });
+    return json({ ok: true }, { headers: { 'set-cookie': sessionCookie('', { clear: true }) } });
   }
 
   const s = await requireUser(request, env);
-  const headers = s.refresh ? { 'set-cookie': sessionCookie(s.token) } : {};
+  const headers = s.refresh && s.remember ? { 'set-cookie': sessionCookie(s.token) } : {};
   const uid = s.user.id;
 
   if (path === '/api/auth/logout-all' && method === 'POST') {
     await accounts(env).logoutAll(uid);
-    return json({ ok: true }, { headers: { 'set-cookie': sessionCookie('', 0) } });
+    return json({ ok: true }, { headers: { 'set-cookie': sessionCookie('', { clear: true }) } });
   }
   if (path === '/api/auth/password' && method === 'POST') {
     const b = await body(request, 10_000);
@@ -173,7 +179,7 @@ async function api(request, env, ctx, path) {
     if (rest === '/invite' && method === 'POST') {
       const secret = await stub.invite(uid);
       if (!secret) throw new HttpError(404, 'Nicht gefunden');
-      return json({ url: `${request.headers.get('origin')}/einladung/${gid}.${secret}` }, { headers });
+      return json({ path: `/einladung/${gid}.${secret}` }, { headers });
     }
     const p = rest.match(/^\/photos\/([a-f0-9]{20})$/);
     if (p && method === 'GET') {

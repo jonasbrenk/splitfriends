@@ -1,5 +1,7 @@
 // Sign in / register. Shown whenever nobody is signed in.
+// Switching modes happens in place: the name field slides open, nothing else is re-rendered.
 import { html } from '../ui/html.js';
+import { icon } from '../ui/icons.js';
 import { store } from '../store.js';
 import { navigate } from '../router.js';
 
@@ -8,48 +10,70 @@ export default {
   render({ query }) {
     const register = query.get('neu') === '1';
     return html`
-      <div class="screen welcome">
+      <div class="screen welcome ${register ? 'is-register' : ''}">
         <div class="welcome-top">
           <img class="welcome-icon" src="/icons/icon-192.png" alt="" width="84" height="84">
           <h1>splitfriends</h1>
         </div>
         <div class="segmented welcome-seg" role="tablist" style="--n:2;--i:${register ? 1 : 0}">
           <span class="segmented-thumb"></span>
-          <a role="tab" aria-selected="${register ? 'false' : 'true'}" href="${withMode(query, false)}" data-replace data-dir="tab">Anmelden</a>
-          <a role="tab" aria-selected="${register ? 'true' : 'false'}" href="${withMode(query, true)}" data-replace data-dir="tab">Registrieren</a>
+          <button type="button" role="tab" aria-selected="${register ? 'false' : 'true'}" data-mode="login">Anmelden</button>
+          <button type="button" role="tab" aria-selected="${register ? 'true' : 'false'}" data-mode="register">Registrieren</button>
         </div>
         <form class="welcome-form" novalidate>
-          ${register ? html`<input class="field" name="name" placeholder="Dein Name" autocomplete="given-name" maxlength="40" required>` : ''}
-          <input class="field" name="email" type="email" placeholder="E-Mail" autocomplete="email" autocapitalize="off" inputmode="email" required>
-          <input class="field" name="password" type="password" placeholder="Passwort" autocomplete="${register ? 'new-password' : 'current-password'}" minlength="8" required>
+          <div class="collapse"><div><input class="field" name="name" placeholder="Dein Name" autocomplete="given-name" maxlength="40" tabindex="${register ? 0 : -1}"></div></div>
+          <input class="field" name="email" type="email" placeholder="E-Mail" autocomplete="email" autocapitalize="off" inputmode="email">
+          <input class="field" name="password" type="password" placeholder="Passwort" autocomplete="${register ? 'new-password' : 'current-password'}">
+          <label class="remember"><input type="checkbox" name="remember" checked><span class="tick">${icon('check')}</span>Angemeldet bleiben</label>
           <p class="form-error" hidden></p>
-          <button class="btn primary block" type="submit">${register ? 'Konto erstellen' : 'Anmelden'}</button>
+          <button class="btn primary block" type="submit"><span data-label>${register ? 'Konto erstellen' : 'Anmelden'}</span></button>
         </form>
       </div>`;
   },
   mount(root, { query }) {
+    const screen = root.querySelector('.welcome');
+    const seg = root.querySelector('.welcome-seg');
     const form = root.querySelector('form');
     const error = root.querySelector('.form-error');
-    const button = form.querySelector('button');
+    const button = form.querySelector('button[type=submit]');
+    const field = (n) => form.elements.namedItem(n);
+    let register = query.get('neu') === '1';
+
+    const setMode = (r) => {
+      register = r;
+      screen.classList.toggle('is-register', r);
+      seg.style.setProperty('--i', r ? 1 : 0);
+      seg.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-selected', String((b.dataset.mode === 'register') === r)));
+      field('name').tabIndex = r ? 0 : -1;
+      field('password').autocomplete = r ? 'new-password' : 'current-password';
+      button.querySelector('[data-label]').textContent = r ? 'Konto erstellen' : 'Anmelden';
+      error.hidden = true;
+      const q = new URLSearchParams(location.search);
+      if (r) q.set('neu', '1');
+      else q.delete('neu');
+      history.replaceState(history.state, '', `/willkommen${q.size ? `?${q}` : ''}`);
+    };
+    seg.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode === 'register')));
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const f = new FormData(form);
-      const email = String(f.get('email')).trim();
-      const password = String(f.get('password'));
-      const name = String(f.get('name') ?? '').trim();
+      const email = field('email').value.trim();
+      const password = field('password').value;
+      const name = field('name').value.trim();
+      const remember = field('remember').checked;
       const show = (msg) => {
         error.textContent = msg;
         error.hidden = false;
       };
-      if (form.name && !name) return show('Name fehlt');
+      if (register && !name) return show('Name fehlt');
       if (!email.includes('@')) return show('E-Mail prüfen');
       if (password.length < 8) return show('Passwort: mindestens 8 Zeichen');
       button.disabled = true;
       error.hidden = true;
       try {
-        if (form.name) await store.register(name, email, password);
-        else await store.login(email, password);
-        navigate(query.get('weiter') ?? '/', { replace: true, dir: 'down' });
+        if (register) await store.register(name, email, password, remember);
+        else await store.login(email, password, remember);
+        navigate(new URLSearchParams(location.search).get('weiter') ?? '/', { replace: true, dir: 'down' });
       } catch (err) {
         show(err.status ? err.message : 'Keine Verbindung');
         button.disabled = false;
@@ -57,11 +81,3 @@ export default {
     });
   },
 };
-
-function withMode(query, register) {
-  const q = new URLSearchParams(query);
-  if (register) q.set('neu', '1');
-  else q.delete('neu');
-  const s = q.toString();
-  return `/willkommen${s ? `?${s}` : ''}`;
-}

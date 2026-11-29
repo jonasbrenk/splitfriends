@@ -21,6 +21,9 @@ export class Accounts extends DurableObject {
       CREATE TABLE IF NOT EXISTS attempts (key TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS attempts_key ON attempts(key, at);
     `);
+    if (!this.sql.exec('PRAGMA table_info(sessions)').toArray().some((c) => c.name === 'remember')) {
+      this.sql.exec('ALTER TABLE sessions ADD COLUMN remember INTEGER NOT NULL DEFAULT 1');
+    }
   }
 
   /** Counts an attempt; false when over the limit. */
@@ -38,11 +41,11 @@ export class Accounts extends DurableObject {
     return ok;
   }
 
-  #session(userId) {
+  #session(userId, remember) {
     const token = randomToken();
     return sha256(token).then((h) => {
       const now = Date.now();
-      this.sql.exec('INSERT INTO sessions VALUES (?, ?, ?, ?)', h, userId, now, now);
+      this.sql.exec('INSERT INTO sessions (token_hash, user_id, created, seen, remember) VALUES (?, ?, ?, ?, ?)', h, userId, now, now, remember ? 1 : 0);
       return token;
     });
   }
@@ -52,22 +55,22 @@ export class Accounts extends DurableObject {
     return u ? { id: u.id, name: u.name } : null;
   }
 
-  async register({ emailHash, password, name, ip }) {
+  async register({ emailHash, password, name, ip, remember }) {
     if (!this.#allow('register', [ip])) return { error: 'limit' };
     if (this.sql.exec('SELECT 1 FROM users WHERE email_hash = ?', emailHash).toArray().length) return { error: 'taken' };
     const pw = await hashPassword(password);
     const id = randomId();
     this.sql.exec('INSERT INTO users VALUES (?, ?, ?, ?, ?, ?, ?)', id, emailHash, pw.hash, pw.salt, pw.iterations, name, Date.now());
-    return { user: this.#user(id), token: await this.#session(id) };
+    return { user: this.#user(id), token: await this.#session(id, remember) };
   }
 
-  async login({ emailHash, password, ip }) {
+  async login({ emailHash, password, ip, remember }) {
     if (!this.#allow('login', [ip, emailHash])) return { error: 'limit' };
     const row = this.sql.exec('SELECT * FROM users WHERE email_hash = ?', emailHash).toArray()[0];
     // Same work for unknown e-mails, so timing does not reveal which addresses exist.
     const pw = await hashPassword(password, row?.pw_salt ?? DUMMY.salt, row?.pw_iter ?? DUMMY.iterations);
     if (!row || !same(pw.hash, row.pw_hash)) return { error: 'wrong' };
-    return { user: this.#user(row.id), token: await this.#session(row.id) };
+    return { user: this.#user(row.id), token: await this.#session(row.id, remember) };
   }
 
   /** User for a session token hash; refreshes the sliding expiry at most once a day. */
@@ -75,14 +78,15 @@ export class Accounts extends DurableObject {
     const s = this.sql.exec('SELECT * FROM sessions WHERE token_hash = ?', tokenHash).toArray()[0];
     if (!s) return null;
     const now = Date.now();
-    if (now - s.seen > SESSION_DAYS * DAY) {
+    // Not remembered: the cookie ends with the app; the server side expires after 2 days without use.
+    if (now - s.seen > (s.remember ? SESSION_DAYS : 2) * DAY) {
       this.sql.exec('DELETE FROM sessions WHERE token_hash = ?', tokenHash);
       return null;
     }
     const refresh = now - s.seen > DAY;
     if (refresh) this.sql.exec('UPDATE sessions SET seen = ? WHERE token_hash = ?', now, tokenHash);
     const user = this.#user(s.user_id);
-    return user && { user, refresh };
+    return user && { user, refresh, remember: !!s.remember };
   }
 
   logout(tokenHash) {

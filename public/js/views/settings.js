@@ -120,7 +120,7 @@ export default {
     const on = (sel, fn) => root.querySelector(sel)?.addEventListener('click', fn);
 
     on('[data-photo]', async () => {
-      const photo = await pickPhoto();
+      const photo = await pickPhoto({ aspect: 4 / 3 });
       if (photo) store.updateGroup(g.id, { photo });
     });
     on('[data-photo-remove]', () => store.updateGroup(g.id, { photo: null }));

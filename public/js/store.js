@@ -8,6 +8,7 @@ import { uid } from './core/expense.js';
 
 const subs = new Set();
 let user = null;
+let remember = true; // false: keep nothing on the device
 let server = {}; // gid → group as last confirmed by the server
 let outbox = []; // { id, gid, kind: 'create' | 'op', ... }
 let order = []; // group ids, newest first
@@ -19,7 +20,8 @@ const now = () => new Date().toISOString();
 
 function changed() {
   views.clear();
-  db.set('state', { user, server, outbox, order }).catch(() => {});
+  if (remember) db.set('state', { user, server, outbox, order }).catch(() => {});
+  else db.clear().catch(() => {});
   subs.forEach((fn) => fn());
 }
 
@@ -131,8 +133,9 @@ async function signedOut() {
   changed();
 }
 
-function signedIn(u) {
+function signedIn(u, keep) {
   user = u;
+  remember = keep;
   changed();
   return sync();
 }
@@ -167,11 +170,11 @@ export const store = {
   pending: () => outbox.length,
 
   // ---- account ----
-  async register(name, email, password) {
-    await signedIn((await api('/auth/register', { method: 'POST', body: { name, email, password } })).user);
+  async register(name, email, password, remember = true) {
+    await signedIn((await api('/auth/register', { method: 'POST', body: { name, email, password, remember } })).user, remember);
   },
-  async login(email, password) {
-    await signedIn((await api('/auth/login', { method: 'POST', body: { email, password } })).user);
+  async login(email, password, remember = true) {
+    await signedIn((await api('/auth/login', { method: 'POST', body: { email, password, remember } })).user, remember);
   },
   async logout(everywhere = false) {
     await api(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' }).catch(() => {});
@@ -206,7 +209,7 @@ export const store = {
   },
 
   async invite(gid) {
-    return (await api(`/groups/${gid}/invite`, { method: 'POST' })).url;
+    return location.origin + (await api(`/groups/${gid}/invite`, { method: 'POST' })).path;
   },
   preview: (token) => api(`/join/${token}`),
   async join(token, choice) {

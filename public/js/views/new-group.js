@@ -95,7 +95,7 @@ export default {
         }
       });
       q('[data-photo]').addEventListener('click', async () => {
-        const photo = await pickPhoto();
+        const photo = await pickPhoto({ aspect: 4 / 3 });
         if (photo) {
           d.photo = photo;
           render();
