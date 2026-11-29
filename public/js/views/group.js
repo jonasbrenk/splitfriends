@@ -341,6 +341,8 @@ export function groupView(tab) {
           // whole group image, greyed and blurred, with the name (--q).
           const q = scrollY >= head.offsetHeight - barH - 1 ? 1 : 0;
           root.style.setProperty('--q', q);
+          // iOS bounce at the top: the header image stretches into the gap instead of leaving it empty.
+          root.style.setProperty('--pull', `${Math.max(0, -scrollY)}px`);
           bar.classList.toggle('scrolled', q === 1);
         });
       };

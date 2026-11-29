@@ -291,7 +291,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .g-head {
   --gc: var(--g);
   position: relative;
-  overflow: hidden;
+  /* Clipped like overflow:hidden, except upwards by the bounce distance so the cover can stretch into it. */
+  clip-path: inset(calc(-1 * var(--pull, 0px)) 0 0 0);
   min-height: calc(var(--safe-t) + 210px);
   display: flex;
   flex-direction: column;
@@ -300,7 +301,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   background: linear-gradient(160deg, color-mix(in srgb, var(--gc) 34%, var(--bg)) 0%, color-mix(in srgb, var(--gc) 10%, var(--bg)) 75%, var(--bg) 100%);
 }
 @media (prefers-color-scheme: dark) { .g-head { --gc: var(--g-dark); background: linear-gradient(160deg, color-mix(in srgb, var(--gc) 36%, black) 0%, color-mix(in srgb, var(--gc) 8%, black) 75%, var(--bg) 100%); } }
-.g-cover { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.g-cover { position: absolute; inset: 0; top: calc(-1 * var(--pull, 0px)); overflow: hidden; pointer-events: none; }
+.g-head::before { content: ''; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--pull, 0px); background: inherit; }
 .g-cover img { width: 100%; height: 100%; object-fit: cover; }
 /* The group symbol as a large background motif behind the title. */
 .g-emoji {
