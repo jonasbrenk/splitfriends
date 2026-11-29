@@ -11,6 +11,7 @@ import { toast } from './ui/toast.js';
 const FLAG = 'sf-updated';
 let pending = false;
 let touchedSinceOpen = false;
+let forced = false; // "Nach Updates suchen" tapped: switch as soon as the new version is there
 
 const busy = () => !!document.querySelector('.sheet-wrap, .cropper, .viewer') || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName);
 
@@ -33,6 +34,7 @@ export function registerUpdates() {
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController) return; // first install: this page is already current
     pending = true;
+    if (forced) return reload();
     if (document.visibilityState === 'hidden' || (!touchedSinceOpen && !busy())) reload();
   });
 
@@ -57,4 +59,22 @@ export function registerUpdates() {
     });
     setInterval(() => document.visibilityState === 'visible' && check(), 5 * 60_000);
   });
+}
+
+/** Manual check from the profile. Resolves 'current' or 'offline'; on a new version the app reloads. */
+export async function checkForUpdates() {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  if (!reg) return 'current';
+  try {
+    await reg.update();
+  } catch {
+    return 'offline';
+  }
+  const next = reg.installing || reg.waiting;
+  if (!next) return 'current';
+  forced = true;
+  pending = true;
+  if (next.state === 'activated') return reload();
+  // Takes over by itself (skipWaiting); controllerchange then reloads.
+  return new Promise(() => {});
 }

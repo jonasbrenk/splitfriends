@@ -5,6 +5,12 @@ const FILES = __FILES__;
 const CACHE = `app-${VERSION}`;
 const PHOTOS = 'photos';
 
+// Same as scripts/build.mjs: first 12 hex digits of the SHA-256 of the file.
+async function sha(buf) {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+  return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -12,16 +18,26 @@ self.addEventListener('install', (event) => {
       const old = (await caches.keys()).filter((k) => k.startsWith('app-') && k !== CACHE);
       await Promise.all(
         Object.entries(FILES).map(async ([path, hash]) => {
-          // Reuse an unchanged file from the previous version.
+          // Reuse a file from the previous version only if its content really has this hash.
           for (const name of old) {
             const hit = await (await caches.open(name)).match(path);
-            if (hit && hit.headers.get('x-hash') === hash) return cache.put(path, hit);
+            if (hit && (await sha(await hit.clone().arrayBuffer())) === hash) return cache.put(path, hit);
           }
-          const res = await fetch(`${path}?v=${hash}`, { cache: 'no-cache' });
-          if (!res.ok) throw new Error(`${path}: ${res.status}`);
-          const headers = new Headers(res.headers);
-          headers.set('x-hash', hash);
-          await cache.put(path, new Response(await res.blob(), { status: 200, headers }));
+          // The server may still be serving the previous build (e.g. right after a deploy): the content must
+          // match the hash, otherwise the install fails and is retried at the next check. Never store a file
+          // under a hash it does not have, or it would be "unchanged" in every later version.
+          for (let attempt = 0; ; attempt++) {
+            const res = await fetch(`${path}?v=${hash}`, { cache: 'reload' });
+            if (!res.ok) throw new Error(`${path}: ${res.status}`);
+            const body = await res.arrayBuffer();
+            if ((await sha(body)) === hash) {
+              const headers = new Headers(res.headers);
+              headers.set('x-hash', hash);
+              return cache.put(path, new Response(body, { status: 200, headers }));
+            }
+            if (attempt === 2) throw new Error(`${path}: content does not match ${hash}`);
+            await new Promise((r) => setTimeout(r, 1000));
+          }
         }),
       );
       // Complete download → take over at once; the page decides when to reload.
