@@ -68,7 +68,7 @@ export function pickCurrency(selected, first) {
       title: 'Währung',
       cls: 'tall',
       body: html`
-        <label class="search">${icon('search')}<input type="search" placeholder="Suchen" autocomplete="off" enterkeyhint="search"></label>
+        <label class="search">${icon('search')}<input type="search" placeholder="Suchen" autocomplete="off" enterkeyhint="search"><button type="button" class="search-clear" aria-label="Suche leeren">${icon('close')}</button></label>
         <div class="cur-lists">
           <h3 class="section-head">Zuletzt</h3>
           <ul class="list pick">${top.map(item)}</ul>

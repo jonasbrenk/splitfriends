@@ -93,3 +93,68 @@ export function timeLabel(isoTime) {
   const time = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   return `${day}, ${time}`;
 }
+
+/** The three top-level screens; tab roots have no back gesture. */
+export const TAB_ROOTS = ['/', '/aktivitaet', '/profil'];
+
+const GROUP_PAGE = /^\/g\/([^/]+)\/?$/;
+
+/**
+ * The tab bar lives outside the pages and is only updated after each render, so it stays put while pages change.
+ * Shown on the tab roots and on a group's main page. There the bar slides left and a small + appears beside it.
+ * Built once and then only updated, so these changes can animate.
+ */
+export function updateDock(path, user) {
+  let dock = document.getElementById('dock');
+  if (!dock) {
+    dock = document.createElement('div');
+    dock.id = 'dock';
+    dock.className = 'dock';
+    const tab = (id, href, label, glyph) => html`
+      <a class="tab" data-tab="${id}" href="${href}" data-replace data-top data-dir="none">${glyph}<span>${label}</span></a>`;
+    dock.innerHTML = html`
+      <nav class="tab-bar" aria-label="Navigation">
+        <span class="tab-pill" aria-hidden="true"><span></span></span>
+        ${tab('gruppen', '/', 'Gruppen', icon('users'))}
+        ${tab('aktivitaet', '/aktivitaet', 'Aktivität', icon('clock'))}
+        ${tab('profil', '/profil', 'Profil', html`<span class="tab-av"></span>`)}
+      </nav>
+      <a class="fab" aria-label="Neue Ausgabe" tabindex="-1">${icon('plus')}</a>`;
+    document.getElementById('app').after(dock);
+  }
+  const group = path.match(GROUP_PAGE)?.[1];
+  const active = group ? 'gruppen' : { '/': 'gruppen', '/aktivitaet': 'aktivitaet', '/profil': 'profil' }[path];
+  dock.hidden = !active || !user;
+  if (dock.hidden) return;
+  // The highlight glides to the new tab and squishes like a drop on the way.
+  const i = ['gruppen', 'aktivitaet', 'profil'].indexOf(active);
+  const bar = dock.querySelector('.tab-bar');
+  if (bar.style.getPropertyValue('--i') !== String(i)) {
+    const moved = bar.style.getPropertyValue('--i') !== '';
+    bar.style.setProperty('--i', i);
+    const drop = bar.querySelector('.tab-pill > span');
+    drop.classList.remove('drop');
+    if (moved) {
+      void drop.offsetWidth; // restart the animation
+      drop.classList.add('drop');
+    }
+  }
+  for (const t of dock.querySelectorAll('.tab')) {
+    const on = t.dataset.tab === active;
+    t.classList.toggle('on', on);
+    if (on) t.setAttribute('aria-current', 'page');
+    else t.removeAttribute('aria-current');
+  }
+  const av = dock.querySelector('.tab-av');
+  const avHtml = String(avatar(user, 'xs'));
+  if (av.innerHTML !== avHtml) av.innerHTML = avHtml;
+  const fab = dock.querySelector('.fab');
+  dock.classList.toggle('with-action', !!group);
+  if (group) {
+    fab.href = `/g/${encodeURIComponent(group)}/neu`;
+    fab.tabIndex = 0;
+  } else {
+    fab.removeAttribute('href');
+    fab.tabIndex = -1;
+  }
+}

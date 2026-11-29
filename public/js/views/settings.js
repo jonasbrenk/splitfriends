@@ -10,6 +10,7 @@ import { pickPhoto } from '../ui/photo.js';
 import { toast } from '../ui/toast.js';
 import { getRate } from '../core/rates.js';
 import { notFound } from './group.js';
+import { navigate } from '../router.js';
 
 export function swatches(selected) {
   return html`<div class="swatches" role="radiogroup" aria-label="Farbe">
@@ -48,6 +49,24 @@ function memberSheet(g, m) {
       );
     },
   });
+}
+
+/** Resolves true when the deletion is confirmed. */
+function confirmDelete(g) {
+  const open = Object.values(balances(g)).some((v) => v !== 0);
+  let ok = false;
+  return openSheet({
+    title: `„${g.name}“ löschen?`,
+    body: html`
+      <p class="sheet-text">Die Gruppe mit allen Ausgaben wird für alle Mitglieder gelöscht. Das lässt sich nicht rückgängig machen.${open ? html`<br><b>Es sind noch Schulden offen.</b>` : ''}</p>
+      <button class="btn danger block" data-ok>Endgültig löschen</button>`,
+    mount(node, close) {
+      node.querySelector('[data-ok]').addEventListener('click', () => {
+        ok = true;
+        close();
+      });
+    },
+  }).then(() => ok);
 }
 
 /** Explains the conversion; resolves true when confirmed. */
@@ -124,9 +143,18 @@ export default {
           <li><button class="row accent-text" data-add>${icon('userPlus')}<span class="row-main row-title">Person hinzufügen</span></button></li>
         </ul>
 
+        <ul class="list card">
+          <li><a class="row" href="/g/${g.id}/statistik">${icon('chart')}<span class="row-main row-title">Statistik</span>${icon('chevron', 'row-chevron')}</a></li>
+          <li><a class="row" href="/g/${g.id}/verlauf">${icon('clock')}<span class="row-main row-title">Verlauf</span>${icon('chevron', 'row-chevron')}</a></li>
+        </ul>
+
         <h3 class="section-head">Einladen</h3>
         <ul class="list card">
           <li><button class="row accent-text" data-share>${icon('share')}<span class="row-main row-title">Link teilen</span></button></li>
+        </ul>
+
+        <ul class="list card">
+          <li><button class="row danger-text" data-delete>${icon('trash')}<span class="row-main row-title">Gruppe löschen</span></button></li>
         </ul>
       </div>`;
   },
@@ -166,6 +194,17 @@ export default {
     on('[data-add]', async () => {
       const name = await promptText({ title: 'Person hinzufügen', placeholder: 'Name', done: 'Hinzufügen' });
       if (name) store.addMember(g.id, name);
+    });
+    on('[data-delete]', async () => {
+      if (!(await confirmDelete(g))) return;
+      try {
+        await store.deleteGroup(g.id);
+      } catch {
+        toast('Keine Verbindung');
+        return;
+      }
+      navigate('/', { replace: true, dir: 'back' });
+      toast('Gruppe gelöscht');
     });
     on('[data-share]', async () => {
       let url;

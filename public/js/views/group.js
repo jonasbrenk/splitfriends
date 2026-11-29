@@ -1,4 +1,4 @@
-// Group screen with three tabs: Ausgaben, Salden, Statistik.
+// Group screen: header, my balance and the expenses on one page; Salden and Statistik are their own pages.
 import { html } from '../ui/html.js';
 import { icon } from '../ui/icons.js';
 import { avatar, catTile, owed, memberName, dayLabel, GROUP_COLORS } from '../ui/bits.js';
@@ -6,16 +6,10 @@ import { formatMoney } from '../core/money.js';
 import { balances, ownEffect, transfers as groupTransfers, live, stats } from '../core/balances.js';
 import { CATEGORIES } from '../core/categories.js';
 import { store } from '../store.js';
-import { navigate } from '../router.js';
 import { toast } from '../ui/toast.js';
 import { swipeRows } from '../ui/swipe.js';
 import { countUp } from '../ui/motion.js';
 
-const TABS = [
-  ['', 'Ausgaben'],
-  ['salden', 'Salden'],
-  ['statistik', 'Statistik'],
-];
 
 let statsMine = false;
 
@@ -42,20 +36,21 @@ function header(g, me) {
       </div>
     </header>
     <nav class="g-bar ${g.photo ? 'on-photo' : ''}">
-      <div class="g-bar-bg" aria-hidden="true" style="--g:${color[0]};--g-dark:${color[1]}">${g.photo ? html`<img src="${g.photo}" alt="">` : html`<span>${g.emoji}</span>`}</div>
+      <div class="g-bar-bg" aria-hidden="true">
+        <div class="g-head g-head-copy ${g.photo ? 'has-photo' : ''}" style="--g:${color[0]};--g-dark:${color[1]}">
+          <div class="g-cover">${g.photo ? html`<img src="${g.photo}" alt="">` : html`<span class="g-emoji">${g.emoji}</span>`}</div>
+        </div>
+      </div>
       <a class="icon-btn glass" href="/" data-back="/" aria-label="Zurück">${icon('back')}</a>
       <span class="compact-title" aria-hidden="true">${g.name}</span>
-      <a class="icon-btn glass" href="/g/${g.id}/verlauf" aria-label="Verlauf">${icon('clock')}</a>
       <a class="icon-btn glass" href="/g/${g.id}/einstellungen" aria-label="Einstellungen">${icon('more')}</a>
     </nav>
     ${me ? summary(g, me) : ''}`;
 }
 
+/** Just my balance; who pays whom is in the Salden tab. */
 function summary(g, me) {
-  const bal = balances(g);
-  const b = bal[me] ?? 0;
-  const mine = groupTransfers(g).filter((t) => t.from === me || t.to === me);
-  const shown = mine.slice(0, 3);
+  const b = balances(g)[me] ?? 0;
   const label = b > 0 ? 'Du bekommst' : b < 0 ? 'Du schuldest' : 'Du bist ausgeglichen';
   return html`
     <div class="g-summary">
@@ -65,30 +60,7 @@ function summary(g, me) {
           ? html`<div class="g-summary-amt ${b > 0 ? 'pos' : 'neg'}" data-count="${Math.abs(b)}" data-cur="${g.currency}" data-key="g-${g.id}">${formatMoney(Math.abs(b), g.currency)}</div>`
           : ''}
       </div>
-      ${shown.length
-        ? html`<div class="g-settle">
-            ${shown.map((t) => {
-              const other = store.member(g, t.from === me ? t.to : t.from);
-              return html`<a href="/g/${g.id}/zahlung?von=${t.from}&an=${t.to}&betrag=${t.amount}">
-                ${avatar(other, 'sm')}
-                <span class="grow">${t.from === me ? `an ${other.name}` : `von ${other.name}`}</span>
-                <span class="amt-plain">${formatMoney(t.amount, g.currency)}</span>
-                ${icon('chevron', 'row-chevron')}
-              </a>`;
-            })}
-            ${mine.length > shown.length ? html`<a class="more" href="/g/${g.id}/salden" data-replace data-dir="tab">Alle anzeigen</a>` : ''}
-          </div>`
-        : ''}
-    </div>`;
-}
-
-function tabs(g, tab) {
-  return html`
-    <div class="tabs-wrap">
-      <div class="segmented" role="tablist" style="--i:${TABS.findIndex(([t]) => t === tab)}">
-        <span class="segmented-thumb"></span>
-        ${TABS.map(([t, label]) => html`<a role="tab" aria-selected="${t === tab}" href="/g/${g.id}${t ? `/${t}` : ''}" data-replace data-dir="tab">${label}</a>`)}
-      </div>
+      <a class="g-summary-more" href="/g/${g.id}/salden">${b !== 0 ? 'Ausgleichen' : 'Salden'} ${icon('chevron', 'inline')}</a>
     </div>`;
 }
 
@@ -130,7 +102,7 @@ function expenseRow(g, e, me) {
     </li>`;
 }
 
-function expensesTab(g, me) {
+function expensesList(g, me) {
   const list = live(g).sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
   if (!list.length) {
     return html`<div class="empty"><div class="empty-emoji">🧾</div><p>Noch keine Ausgaben</p></div>`;
@@ -151,7 +123,7 @@ function expensesTab(g, me) {
 
 /* ---------- Salden ---------- */
 
-function balancesTab(g, me) {
+function balancesContent(g, me) {
   const bal = balances(g);
   const transfers = groupTransfers(g).sort((a, b) => (b.from === me || b.to === me) - (a.from === me || a.to === me));
   const people = g.members.filter((m) => !m.archived || bal[m.id] !== 0);
@@ -199,7 +171,7 @@ function balancesTab(g, me) {
 
 /* ---------- Statistik ---------- */
 
-function statsTab(g, me) {
+function statsContent(g, me) {
   const mine = statsMine && me;
   const s = stats(g, mine ? me : null);
   const cur = g.currency;
@@ -287,119 +259,123 @@ function statsTab(g, me) {
 
 /* ---------- view ---------- */
 
-function tabBody(g, me, tab) {
-  return tab === 'salden' ? balancesTab(g, me) : tab === 'statistik' ? statsTab(g, me) : expensesTab(g, me);
-}
+const theme = ({ params }) => {
+  const g = store.group(params.id);
+  return g ? (GROUP_COLORS[g.color] ?? GROUP_COLORS.slate)[matchMedia('(prefers-color-scheme: dark)').matches ? 1 : 0] : null;
+};
 
-export function groupView(tab) {
-  return {
-    live: true,
-    theme: ({ params }) => {
-      const g = store.group(params.id);
-      return g ? (GROUP_COLORS[g.color] ?? GROUP_COLORS.slate)[matchMedia('(prefers-color-scheme: dark)').matches ? 1 : 0] : null;
-    },
-    render({ params }) {
-      const g = store.group(params.id);
-      if (!g) return notFound;
-      const me = store.me(g.id);
-      const body = tabBody(g, me, tab);
-      return html`
-        <div class="screen group tab-${tab || 'ausgaben'}">
-          ${header(g, me)}
-          ${tabs(g, tab)}
-          <div class="tab-body">${body}</div>
-          <a class="fab" href="/g/${g.id}/neu">${icon('plus')}<span>Ausgabe</span></a>
-        </div>`;
-    },
-    mount(root, { params }) {
-      const g = store.group(params.id);
-      if (!g) return;
-      countUp(root);
-      const screen = root.querySelector('.screen');
-      const tabsWrap = root.querySelector('.tabs-wrap');
-      const seg = tabsWrap.querySelector('.segmented');
-      const bodyEl = root.querySelector('.tab-body');
+/** One page: header, my balance (→ Salden page), the expenses. No tabs. */
+export const groupView = {
+  live: true,
+  theme,
+  render({ params }) {
+    const g = store.group(params.id);
+    if (!g) return notFound;
+    const me = store.me(g.id);
+    return html`
+      <div class="screen group">
+        ${header(g, me)}
+        <div class="g-body">${expensesList(g, me)}</div>
+      </div>`;
+  },
+  mount(root, { params }) {
+    const g = store.group(params.id);
+    if (!g) return;
+    countUp(root);
 
-      // Briefly highlight a just-saved row.
-      const flash = sessionStorage.getItem('sf-flash');
-      if (flash) {
-        sessionStorage.removeItem('sf-flash');
-        root.querySelector(`.swipe[data-id="${flash}"]`)?.classList.add('flash');
-      }
+    // Briefly highlight a just-saved row.
+    const flash = sessionStorage.getItem('sf-flash');
+    if (flash) {
+      sessionStorage.removeItem('sf-flash');
+      root.querySelector(`.swipe[data-id="${flash}"]`)?.classList.add('flash');
+    }
 
-      // Everything scrolls normally under the bar; the bar's background is the top of the header image.
-      const bar = root.querySelector('.g-bar');
-      const head = root.querySelector('.g-head');
-      const clamp = (v) => Math.min(1, Math.max(0, v));
-      let frame = 0;
-      const onScroll = () => {
-        if (document.body.style.position === 'fixed') return; // page frozen behind a sheet
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => {
-          const barH = bar.offsetHeight;
-          // Transparent while the header is visible; once it is completely under the bar, the bar shows the
-          // whole group image, greyed and blurred, with the name (--q).
-          const q = scrollY >= head.offsetHeight - barH - 1 ? 1 : 0;
-          root.style.setProperty('--q', q);
-          // iOS bounce at the top: the header image stretches into the gap instead of leaving it empty.
-          root.style.setProperty('--pull', `${Math.max(0, -scrollY)}px`);
-          bar.classList.toggle('scrolled', q === 1);
-        });
-      };
-      onScroll();
-      addEventListener('scroll', onScroll, { passive: true });
+    // Everything scrolls normally under the bar; the bar's background is the top of the header image.
+    const bar = root.querySelector('.g-bar');
+    const head = root.querySelector('.g-head');
+    const title = root.querySelector('.g-title');
+    const clamp = (v) => Math.min(1, Math.max(0, v));
+    let frame = 0;
+    const onScroll = () => {
+      if (document.body.style.position === 'fixed') return; // page frozen behind a sheet
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const barH = bar.getBoundingClientRect().bottom; // bar starts below the notch
+        // The large title (name, members …) fades out over 36px before it reaches the bar's buttons.
+        const t = clamp((scrollY - (title.offsetTop - barH - 36)) / 36);
+        root.style.setProperty('--t', t.toFixed(3));
+        // Transparent while the header is visible; once it is completely under the bar, the bar shows the
+        // header's last strip exactly as it was, so nothing changes colour, plus the name (--q).
+        const q = scrollY >= head.offsetHeight - barH - 1 ? 1 : 0;
+        root.style.setProperty('--q', q);
+        root.style.setProperty('--head-h', `${head.offsetHeight}px`);
+        // iOS bounce at the top: the header image stretches into the gap instead of leaving it empty.
+        root.style.setProperty('--pull', `${Math.max(0, -scrollY)}px`);
+        bar.classList.toggle('scrolled', q === 1);
+      });
+    };
+    onScroll();
+    addEventListener('scroll', onScroll, { passive: true });
 
-      const wireBody = () => {
-        swipeRows(bodyEl, (id, row) => {
-          row.classList.add('removing');
-          setTimeout(() => {
-            store.setDeleted(g.id, id, true);
-            toast('Gelöscht', { action: 'Rückgängig', onAction: () => store.setDeleted(g.id, id, false) });
-          }, 220);
-        });
-        bodyEl.querySelectorAll('[data-mine]').forEach((b) =>
-          b.addEventListener('click', () => {
-            statsMine = b.dataset.mine === '1';
-            showTab(current);
-          }),
-        );
-      };
+    swipeRows(root.querySelector('.g-body'), (id, row) => {
+      row.classList.add('removing');
+      setTimeout(() => {
+        store.setDeleted(g.id, id, true);
+        toast('Gelöscht', { action: 'Rückgängig', onAction: () => store.setDeleted(g.id, id, false) });
+      }, 220);
+    });
+    return () => {
+      removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
+    };
+  },
+};
 
-      // Tabs switch in place: header, photo and scroll position stay; only the content below changes.
-      let current = tab;
-      const showTab = (t) => {
-        const fresh = store.group(params.id);
-        if (!fresh) return;
-        const switching = t !== current;
-        current = t;
-        const i = TABS.findIndex(([x]) => x === t);
-        seg.style.setProperty('--i', i);
-        seg.querySelectorAll('[role=tab]').forEach((a, k) => a.setAttribute('aria-selected', String(k === i)));
-        screen.className = `screen group tab-${t || 'ausgaben'}`;
-        history.replaceState(history.state, '', `/g/${fresh.id}${t ? `/${t}` : ''}`);
-        // If the list was scrolled, start the new tab right below the sticky tabs.
-        const top = bodyEl.offsetTop - tabsWrap.offsetHeight - bar.offsetHeight; // sticky offsetTop moves, the body's doesn't
-        if (switching && scrollY > top) scrollTo(0, top);
-        bodyEl.innerHTML = tabBody(fresh, store.me(fresh.id), t);
-        if (switching) {
-          bodyEl.classList.remove('tab-in');
-          void bodyEl.offsetWidth;
-          bodyEl.classList.add('tab-in');
-        }
-        wireBody();
-      };
-      seg.querySelectorAll('[role=tab]').forEach((a, k) =>
-        a.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          if (TABS[k][0] !== current) showTab(TABS[k][0]);
+/** Salden: who pays whom, and everyone's balance. Its own page (from the balance card). */
+export const balancesView = {
+  live: true,
+  render({ params }) {
+    const g = store.group(params.id);
+    if (!g) return notFound;
+    return html`
+      <div class="screen balances-page">
+        <header class="bar">
+          <a class="icon-btn" href="/g/${g.id}" data-back="/g/${g.id}" aria-label="Zurück">${icon('back')}</a>
+          <h2 class="bar-title">Salden</h2>
+          <span class="icon-btn ghost"></span>
+        </header>
+        ${balancesContent(g, store.me(g.id))}
+      </div>`;
+  },
+};
+
+/** Statistik: its own page (from the group's "…" menu). */
+export const statsView = {
+  live: true,
+  render({ params }) {
+    const g = store.group(params.id);
+    if (!g) return notFound;
+    return html`
+      <div class="screen stats-page">
+        <header class="bar">
+          <a class="icon-btn" href="/g/${g.id}" data-back="/g/${g.id}" aria-label="Zurück">${icon('back')}</a>
+          <h2 class="bar-title">Statistik</h2>
+          <span class="icon-btn ghost"></span>
+        </header>
+        <div class="stats-body">${statsContent(g, store.me(g.id))}</div>
+      </div>`;
+  },
+  mount(root, { params }) {
+    const wire = () =>
+      root.querySelectorAll('[data-mine]').forEach((b) =>
+        b.addEventListener('click', () => {
+          statsMine = b.dataset.mine === '1';
+          const g = store.group(params.id);
+          if (!g) return;
+          root.querySelector('.stats-body').innerHTML = statsContent(g, store.me(g.id));
+          wire();
         }),
       );
-      wireBody();
-      return () => {
-        removeEventListener('scroll', onScroll);
-        cancelAnimationFrame(frame);
-      };
-    },
-  };
-}
+    wire();
+  },
+};

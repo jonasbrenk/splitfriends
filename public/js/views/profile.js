@@ -8,6 +8,7 @@ import { promptText } from '../ui/pickers.js';
 import { openSheet } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
 import { VERSION } from '../version.js';
+import { checkForUpdates } from '../update.js';
 import { isTestHost, seedDemo } from '../dev-seed.js';
 
 function passwordSheet() {
@@ -46,11 +47,9 @@ export default {
     const u = store.user();
     if (!u) return '';
     return html`
-      <div class="screen profile">
-        <header class="bar">
-          <a class="icon-btn" href="/" data-back="/" aria-label="Zurück">${icon('back')}</a>
-          <h2 class="bar-title">Profil</h2>
-          <span class="icon-btn" aria-hidden="true"></span>
+      <div class="screen profile tab-root">
+        <header class="bar bar-home">
+          <h1 class="large-title">Profil</h1>
         </header>
         <div class="profile-head">
           ${avatar(u, 'xl')}
@@ -64,6 +63,9 @@ export default {
           <li><button class="row accent-text" data-logout><span class="row-main row-title">Abmelden</span></button></li>
           <li><button class="row danger-text" data-logout-all><span class="row-main row-title">Überall abmelden</span></button></li>
         </ul>
+        <ul class="list card">
+          <li><button class="row" data-update>${icon('refresh')}<span class="row-main row-title">Nach Updates suchen</span></button></li>
+        </ul>
         ${isTestHost() ? html`<ul class="list card"><li><button class="row" data-seed><span class="row-main row-title">Testdaten laden</span></button></li></ul>` : ''}
         <p class="version">splitfriends ${VERSION}</p>
       </div>`;
@@ -75,6 +77,17 @@ export default {
       if (name) await store.rename(name).catch(() => toast('Keine Verbindung'));
     });
     on('[data-password]', passwordSheet);
+    on('[data-update]', async (e) => {
+      const btn = e.currentTarget;
+      const title = btn.querySelector('.row-title');
+      btn.disabled = true;
+      title.textContent = 'Suche …';
+      const r = await checkForUpdates();
+      if (r === 'current') toast('App ist aktuell');
+      else if (r === 'offline') toast('Keine Verbindung');
+      title.textContent = 'Nach Updates suchen';
+      btn.disabled = false;
+    });
     on('[data-seed]', () => {
       seedDemo();
       toast('Testdaten geladen');

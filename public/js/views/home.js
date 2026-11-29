@@ -1,11 +1,16 @@
 // Start: totals across groups and the group list.
 import { html } from '../ui/html.js';
 import { icon } from '../ui/icons.js';
-import { avatar, groupTile, owed } from '../ui/bits.js';
+import { groupTile, owed } from '../ui/bits.js';
 import { formatMoney } from '../core/money.js';
 import { balances } from '../core/balances.js';
 import { store } from '../store.js';
 import { countUp } from '../ui/motion.js';
+
+let query = ''; // kept across live re-renders
+
+const norm = (s) => s.toLocaleLowerCase('de').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const matches = (g) => !query || norm(g.name).includes(norm(query));
 
 function myBalance(g) {
   const me = store.me(g.id);
@@ -37,7 +42,7 @@ function card(g) {
   const b = myBalance(g);
   const active = g.members.filter((m) => !m.archived).length;
   return html`
-    <a class="group-card pressable" href="/g/${g.id}">
+    <a class="group-card pressable" href="/g/${g.id}" data-name="${g.name}" ${matches(g) ? '' : 'hidden'}>
       ${groupTile(g)}
       <span class="group-card-main">
         <span class="group-card-name">${g.name}</span>
@@ -52,15 +57,22 @@ export default {
   render() {
     const groups = store.groups();
     return html`
-      <div class="screen home">
+      <div class="screen home tab-root">
         <header class="bar bar-home">
-          <a class="profile-btn pressable" href="/profil" aria-label="Profil">${avatar(store.user(), 'sm')}</a>
           <h1 class="large-title">Gruppen</h1>
           ${store.online() ? '' : html`<span class="offline-pill">${icon('wifiOff')}Offline</span>`}
           <a class="icon-btn filled" href="/neu" aria-label="Neue Gruppe">${icon('plus')}</a>
         </header>
         ${groups.length
-          ? html`${hero(groups)}<div class="group-list">${groups.map(card)}</div>`
+          ? html`
+              <label class="search">
+                ${icon('search')}
+                <input type="search" placeholder="Suchen" value="${query}" enterkeyhint="search" autocomplete="off" aria-label="Gruppen durchsuchen">
+                <button type="button" class="search-clear" aria-label="Suche leeren">${icon('close')}</button>
+              </label>
+              <div class="hero-wrap" ${query ? 'hidden' : ''}>${hero(groups)}</div>
+              <div class="group-list">${groups.map(card)}</div>
+              <p class="empty small no-hits" ${groups.some(matches) ? 'hidden' : ''}>Keine Gruppe gefunden</p>`
           : html`<div class="empty">
               <div class="empty-emoji">🧾</div>
               <p>Noch keine Gruppen</p>
@@ -70,5 +82,17 @@ export default {
   },
   mount(root) {
     countUp(root);
+    // Filters in place (no re-render, so the keyboard stays open).
+    const input = root.querySelector('.search input');
+    input?.addEventListener('input', () => {
+      query = input.value.trim();
+      let hits = 0;
+      for (const c of root.querySelectorAll('.group-card')) {
+        c.hidden = !!query && !norm(c.dataset.name).includes(norm(query));
+        if (!c.hidden) hits++;
+      }
+      root.querySelector('.hero-wrap').hidden = !!query;
+      root.querySelector('.no-hits').hidden = hits > 0;
+    });
   },
 };

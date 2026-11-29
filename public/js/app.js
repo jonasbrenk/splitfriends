@@ -1,27 +1,30 @@
 // Entry: routes, live refresh, edge-swipe back for the installed app.
-import { route, start, refresh, back, guard, navigate } from './router.js';
+import { route, start, refresh, back, guard, navigate, onRender } from './router.js';
 import { store } from './store.js';
 import { registerUpdates } from './update.js';
 import welcome from './views/welcome.js';
 import profile from './views/profile.js';
 import join from './views/join.js';
 import home from './views/home.js';
-import { groupView } from './views/group.js';
+import { groupView, balancesView, statsView } from './views/group.js';
 import expenseForm from './views/expense-form.js';
 import expenseDetail from './views/expense-detail.js';
 import payment from './views/payment.js';
-import activity from './views/activity.js';
+import activity, { allActivity } from './views/activity.js';
+import { TAB_ROOTS, updateDock } from './ui/bits.js';
+import { swipeToClose } from './ui/swipe-close.js';
 import settings from './views/settings.js';
 import newGroup from './views/new-group.js';
 
 route('/', home);
 route('/willkommen', welcome);
 route('/profil', profile);
+route('/aktivitaet', allActivity);
 route('/einladung/:token', join);
 route('/neu', newGroup);
-route('/g/:id', groupView(''));
-route('/g/:id/salden', groupView('salden'));
-route('/g/:id/statistik', groupView('statistik'));
+route('/g/:id', groupView);
+route('/g/:id/salden', balancesView);
+route('/g/:id/statistik', statsView);
 route('/g/:id/verlauf', activity);
 route('/g/:id/einstellungen', settings);
 route('/g/:id/neu', expenseForm);
@@ -37,6 +40,24 @@ guard((path) => {
   return null;
 });
 
+onRender((path) => updateDock(path, store.user()));
+
+// Red X in search fields: empties the field and keeps typing possible.
+document.addEventListener('click', (e) => {
+  const x = e.target.closest('.search-clear');
+  if (!x) return;
+  e.preventDefault();
+  const input = x.parentElement.querySelector('input');
+  input.value = '';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.focus();
+});
+
+// iOS ignores user-scalable=no; its own pinch gesture is blocked here (the receipt viewer zooms by pointer events).
+for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+
+swipeToClose();
+
 registerUpdates();
 await store.init();
 store.subscribe(() => {
@@ -51,7 +72,7 @@ if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
   let y0 = 0;
   addEventListener('touchstart', (e) => {
     const t = e.touches[0];
-    x0 = t.clientX < 24 && location.pathname !== '/' && !document.querySelector('.sheet-wrap') ? t.clientX : null;
+    x0 = t.clientX < 24 && !TAB_ROOTS.includes(location.pathname) && !document.querySelector('.sheet-wrap') ? t.clientX : null;
     y0 = t.clientY;
   }, { passive: true });
   addEventListener('touchend', (e) => {

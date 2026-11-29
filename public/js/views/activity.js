@@ -1,4 +1,4 @@
-// Activity log of a group, newest first.
+// Activity log: of one group (/g/:id/verlauf) or across all groups (tab "Aktivität"), newest first.
 import { html } from '../ui/html.js';
 import { icon } from '../ui/icons.js';
 import { avatar, memberName, dayLabel, owedInline } from '../ui/bits.js';
@@ -9,43 +9,52 @@ import { notFound } from './group.js';
 
 const VERB = { add: 'hinzugefügt', edit: 'bearbeitet', delete: 'gelöscht', restore: 'wiederhergestellt' };
 
+/** Log entries `{ g, l }` grouped by day; with `withGroup` each line also names its group. */
+function days(entries, withGroup) {
+  const sorted = [...entries].sort((a, b) => b.l.at.localeCompare(a.l.at));
+  const out = [];
+  for (const it of sorted) {
+    const day = new Date(it.l.at).toLocaleDateString('sv-SE');
+    if (out.at(-1)?.day !== day) out.push({ day, items: [] });
+    out.at(-1).items.push(it);
+  }
+  const line = ({ g, l }) => {
+    const e = store.expense(g, l.expenseId);
+    if (!e) return '';
+    const me = store.me(g.id);
+    const name = (id) => memberName(g, id, me);
+    const who = html`<b>${name(l.by)}</b>`;
+    const has = l.by === me ? 'hast' : 'hat';
+    const what = e.type === 'payment'
+      ? html`die Zahlung ${name(e.paidBy)} → ${name(Object.keys(e.shares)[0])} über ${formatMoney(e.amount, e.currency)}`
+      : html`„${e.title}“`;
+    const fx = me && l.action !== 'delete' && e.type === 'expense' ? ownEffect(e, me) : null;
+    const time = new Date(l.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    return html`
+      <li>
+        <a class="row log-row" href="/g/${g.id}/a/${e.id}">
+          ${avatar(store.member(g, l.by), 'sm')}
+          <span class="row-main">
+            <span class="log-text">${who} ${has} ${what} ${VERB[l.action]}</span>
+            <span class="sub">${withGroup ? html`${g.name} · ` : ''}${time}${fx?.involved && fx.net ? html` · ${owedInline(fx.net, e.currency)}` : ''}</span>
+          </span>
+        </a>
+      </li>`;
+  };
+  return out.map(
+    (d) => html`
+      <section class="day">
+        <h3 class="day-head">${dayLabel(d.day)}</h3>
+        <ul class="list card">${d.items.map(line)}</ul>
+      </section>`,
+  );
+}
+
 export default {
   live: true,
   render({ params }) {
     const g = store.group(params.id);
     if (!g) return notFound;
-    const me = store.me(g.id);
-    const name = (id) => memberName(g, id, me);
-    const entries = [...g.log].sort((a, b) => b.at.localeCompare(a.at));
-    const days = [];
-    for (const l of entries) {
-      const day = new Date(l.at).toLocaleDateString('sv-SE');
-      if (days.at(-1)?.day !== day) days.push({ day, items: [] });
-      days.at(-1).items.push(l);
-    }
-
-    const line = (l) => {
-      const e = store.expense(g, l.expenseId);
-      if (!e) return '';
-      const who = html`<b>${name(l.by)}</b>`;
-      const has = l.by === me ? 'hast' : 'hat';
-      const what = e.type === 'payment'
-        ? html`die Zahlung ${name(e.paidBy)} → ${name(Object.keys(e.shares)[0])} über ${formatMoney(e.amount, e.currency)}`
-        : html`„${e.title}“`;
-      const fx = me && l.action !== 'delete' && e.type === 'expense' ? ownEffect(e, me) : null;
-      const time = new Date(l.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-      return html`
-        <li>
-          <a class="row log-row" href="/g/${g.id}/a/${e.id}">
-            ${avatar(store.member(g, l.by), 'sm')}
-            <span class="row-main">
-              <span class="log-text">${who} ${has} ${what} ${VERB[l.action]}</span>
-              <span class="sub">${time}${fx?.involved && fx.net ? html` · ${owedInline(fx.net, e.currency)}` : ''}</span>
-            </span>
-          </a>
-        </li>`;
-    };
-
     return html`
       <div class="screen">
         <header class="bar">
@@ -53,13 +62,25 @@ export default {
           <h2 class="bar-title">Verlauf</h2>
           <span class="icon-btn ghost"></span>
         </header>
-        ${days.map(
-          (d) => html`
-            <section class="day">
-              <h3 class="day-head">${dayLabel(d.day)}</h3>
-              <ul class="list card">${d.items.map(line)}</ul>
-            </section>`,
-        )}
+        ${days(g.log.map((l) => ({ g, l })), false)}
+      </div>`;
+  },
+};
+
+/** Tab "Aktivität": the latest changes in all groups. */
+export const allActivity = {
+  live: true,
+  render() {
+    const entries = store.groups().flatMap((g) => g.log.map((l) => ({ g, l })));
+    const latest = entries.sort((a, b) => b.l.at.localeCompare(a.l.at)).slice(0, 150);
+    return html`
+      <div class="screen tab-root">
+        <header class="bar bar-home">
+          <h1 class="large-title">Aktivität</h1>
+        </header>
+        ${latest.length
+          ? days(latest, true)
+          : html`<div class="empty"><div class="empty-emoji">⚡️</div><p>Noch nichts passiert</p></div>`}
       </div>`;
   },
 };

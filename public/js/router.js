@@ -32,12 +32,12 @@ export function interceptNavigation(fn) {
   interceptor = fn;
 }
 
-export function navigate(to, { replace = false, dir } = {}) {
+export function navigate(to, { replace = false, dir, top = false } = {}) {
   scrolls.set(index, scrollY);
   if (replace) history.replaceState({ i: index }, '', to);
   else history.pushState({ i: ++index }, '', to);
   if (interceptor?.()) return;
-  render(dir ?? (replace ? 'none' : 'forward'), replace ? scrollY : undefined);
+  render(dir ?? (replace ? 'none' : 'forward'), replace && !top ? scrollY : undefined);
 }
 
 /** Go back in history, or replace with `fallback` when the page was opened directly. */
@@ -49,6 +49,18 @@ export function back(fallback = '/') {
 /** Re-render the current view in place (after a store change). */
 export function refresh() {
   if (current?.view.live) render('none', scrollY);
+}
+
+let skipNext = false;
+/** The next render switches without a page transition (the caller has already animated the page away). */
+export function skipTransition() {
+  skipNext = true;
+}
+
+let afterRender = null;
+/** `fn(path)` runs after every render (e.g. to update the persistent tab bar). */
+export function onRender(fn) {
+  afterRender = fn;
 }
 
 let guardFn = null;
@@ -87,8 +99,13 @@ function render(dir, keepY) {
     scrollTo(0, y);
     current = { view, ctx, cleanup: view.mount?.(root, ctx) };
     setTheme(view.theme?.(ctx));
+    afterRender?.(location.pathname);
   };
 
+  if (skipNext) {
+    skipNext = false;
+    return update();
+  }
   if (!document.startViewTransition || d === 'none' || !current || reduced.matches) return update();
   const doc = document.documentElement;
   doc.dataset.dir = d;
@@ -124,7 +141,7 @@ export function start() {
     const a = e.target.closest('a[href]');
     if (!a || a.target || a.origin !== location.origin || e.metaKey || e.ctrlKey) return;
     e.preventDefault();
-    navigate(a.pathname + a.search, { replace: a.hasAttribute('data-replace'), dir: a.dataset.dir });
+    navigate(a.pathname + a.search, { replace: a.hasAttribute('data-replace'), dir: a.dataset.dir, top: a.hasAttribute('data-top') });
   });
 
   render('none');
