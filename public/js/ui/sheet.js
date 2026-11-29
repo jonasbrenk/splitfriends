@@ -3,11 +3,39 @@ import { el, html } from './html.js';
 
 const root = () => document.getElementById('overlay');
 
+// The overlay follows the visual viewport, so an open keyboard pushes sheets up instead of covering them.
+const vv = window.visualViewport;
+if (vv) {
+  const sync = () => {
+    const s = document.documentElement.style;
+    s.setProperty('--vv-top', `${vv.offsetTop}px`);
+    s.setProperty('--vv-h', `${vv.height}px`);
+    document.documentElement.classList.toggle('kb-open', window.innerHeight - vv.height > 120);
+  };
+  vv.addEventListener('resize', sync);
+  vv.addEventListener('scroll', sync);
+  sync();
+}
+
+/**
+ * iOS opens the keyboard only for a focus() inside the tap, on a visible field. The sheet's field is still
+ * off-screen then, so a hidden helper field takes the focus first and hands it over once the sheet is in place.
+ */
+function keyboardProxy() {
+  const p = document.createElement('input');
+  p.setAttribute('aria-hidden', 'true');
+  p.tabIndex = -1;
+  p.className = 'kb-proxy';
+  document.body.append(p);
+  p.focus({ preventScroll: true });
+  return p;
+}
+
 /**
  * @param {{title?: string, body: any, done?: string, mount?: (el: HTMLElement, close: Function) => void}} opts
  * @returns {Promise<void>} resolves when closed
  */
-export function openSheet({ title = '', body, done = '', mount, cls = '' }) {
+export function openSheet({ title = '', body, done = '', mount, cls = '', focus = null }) {
   return new Promise((resolve) => {
     const node = el(html`
       <div class="sheet-wrap">
@@ -30,6 +58,8 @@ export function openSheet({ title = '', body, done = '', mount, cls = '' }) {
     const close = () => {
       if (closed) return;
       closed = true;
+      // Keyboard goes down together with the sheet.
+      if (node.contains(document.activeElement)) document.activeElement.blur();
       node.classList.remove('open');
       sheet.style.transform = '';
       setTimeout(() => {
@@ -42,8 +72,18 @@ export function openSheet({ title = '', body, done = '', mount, cls = '' }) {
     node.querySelector('[data-done]')?.addEventListener('click', close);
     dragToClose(sheet, close);
     root().append(node);
+    const proxy = focus && keyboardProxy();
     mount?.(node, close);
     requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add('open')));
+    if (proxy) {
+      const target = node.querySelector(focus);
+      const handOver = () => {
+        target?.focus({ preventScroll: true });
+        proxy.remove();
+      };
+      sheet.addEventListener('transitionend', handOver, { once: true });
+      setTimeout(handOver, 500);
+    }
   });
 }
 

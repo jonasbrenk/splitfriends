@@ -641,7 +641,9 @@ a.row:active, button.row:active, .swipe-content:active { background: var(--surfa
 
 /* ---------- sheets (pickers) ---------- */
 
-.sheet-wrap { position: fixed; inset: 0; z-index: 100; }
+.sheet-wrap { position: fixed; left: 0; right: 0; top: var(--vv-top, 0); height: var(--vv-h, 100%); z-index: 100; }
+.kb-open .sheet { padding-bottom: 8px; max-height: calc(var(--vv-h, 100dvh) - 24px); }
+.kb-proxy { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; font-size: 16px; border: 0; padding: 0; pointer-events: none; }
 .sheet-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.36); opacity: 0; transition: opacity 0.3s; }
 .sheet {
   position: absolute;

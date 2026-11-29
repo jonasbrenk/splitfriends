@@ -12,6 +12,7 @@ import { VERSION } from '../version.js';
 function passwordSheet() {
   return openSheet({
     title: 'Passwort ändern',
+    focus: 'input',
     body: html`<form class="prompt stack">
       <input class="field" type="password" name="old" placeholder="Aktuelles Passwort" autocomplete="current-password">
       <input class="field" type="password" name="password" placeholder="Neues Passwort" autocomplete="new-password" minlength="8">
@@ -21,7 +22,6 @@ function passwordSheet() {
     mount(node, close) {
       const form = node.querySelector('form');
       const error = node.querySelector('.form-error');
-      form.querySelector('input').focus({ preventScroll: true });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const f = new FormData(form);

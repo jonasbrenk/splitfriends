@@ -114,6 +114,7 @@ export function promptText({ title, value = '', placeholder = '', inputmode = 't
     {
       title,
       done,
+      focus: 'input',
       body: html`<form class="prompt"><input class="field" value="${value}" placeholder="${placeholder}" inputmode="${inputmode}" enterkeyhint="done" autocomplete="off"></form>`,
     },
     (node, close, set) => {
@@ -125,8 +126,6 @@ export function promptText({ title, value = '', placeholder = '', inputmode = 't
         confirm();
         close();
       });
-      // Synchronous, inside the tap that opened the sheet, so iOS shows the keyboard.
-      input.focus({ preventScroll: true });
     },
   );
 }
