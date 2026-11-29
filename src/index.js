@@ -1,0 +1,201 @@
+// Worker entry: JSON API under /api/*. Everything else is served from static assets.
+import { Accounts } from './accounts.js';
+import { Group } from './group.js';
+import { rates } from './rates.js';
+import { HttpError, body, cookie, json } from './http.js';
+import { hmac, sha256 } from './crypto.js';
+
+export { Accounts, Group };
+
+const COOKIE = '__Host-sf';
+const YEAR = 365 * 86_400;
+const ID = /^[a-z0-9]{6,32}$/;
+
+const accounts = (env) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'));
+const group = (env, id) => env.GROUPS.get(env.GROUPS.idFromName(id));
+
+function sessionCookie(token, maxAge = YEAR) {
+  return `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+}
+
+const emailHash = (env, email) => {
+  if (!env.EMAIL_KEY) throw new Error('EMAIL_KEY secret missing');
+  return hmac(env.EMAIL_KEY, String(email).trim().toLowerCase());
+};
+
+function credentials(b, withName) {
+  const email = typeof b.email === 'string' ? b.email.trim() : '';
+  const password = typeof b.password === 'string' ? b.password : '';
+  const name = typeof b.name === 'string' ? b.name.trim().replace(/\s+/g, ' ') : '';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new HttpError(400, 'E-Mail prüfen');
+  if (password.length < 8 || password.length > 200) throw new HttpError(400, 'Passwort: mindestens 8 Zeichen');
+  if (withName && (!name || name.length > 40)) throw new HttpError(400, 'Name fehlt');
+  return { email, password, name };
+}
+
+async function auth(request, env) {
+  const token = cookie(request, COOKIE);
+  if (!token || token.length > 100) return null;
+  const tokenHash = await sha256(token);
+  const s = await accounts(env).session(tokenHash);
+  return s && { ...s, token, tokenHash };
+}
+
+async function requireUser(request, env) {
+  const s = await auth(request, env);
+  if (!s) throw new HttpError(401, 'Nicht angemeldet');
+  return s;
+}
+
+/** The API. Returns a Response or throws HttpError. */
+async function api(request, env, ctx, path) {
+  const method = request.method;
+  const ip = request.headers.get('cf-connecting-ip') ?? 'local';
+
+  // Writes only from our own pages.
+  if (method !== 'GET' && method !== 'HEAD') {
+    // Behind a dev proxy the Worker sees another host, so the forwarded host counts too.
+    let host = null;
+    try {
+      host = new URL(request.headers.get('origin')).host;
+    } catch {
+      /* missing or malformed */
+    }
+    const own = [new URL(request.url).host, request.headers.get('host'), request.headers.get('x-forwarded-host')];
+    if (!host || !own.includes(host)) throw new HttpError(403, 'Origin');
+  }
+
+  if (path === '/api/rates' && method === 'GET') return rates(request, ctx);
+
+  // ---- accounts ----
+  if (path === '/api/auth/register' && method === 'POST') {
+    const c = credentials(await body(request, 10_000), true);
+    const r = await accounts(env).register({ emailHash: await emailHash(env, c.email), password: c.password, name: c.name, ip });
+    if (r.error === 'taken') throw new HttpError(409, 'Diese E-Mail ist schon registriert');
+    if (r.error) throw new HttpError(429, 'Zu viele Versuche. Später nochmal.');
+    return json({ user: r.user }, { headers: { 'set-cookie': sessionCookie(r.token) } });
+  }
+  if (path === '/api/auth/login' && method === 'POST') {
+    const c = credentials(await body(request, 10_000), false);
+    const r = await accounts(env).login({ emailHash: await emailHash(env, c.email), password: c.password, ip });
+    if (r.error === 'limit') throw new HttpError(429, 'Zu viele Versuche. Später nochmal.');
+    if (r.error) throw new HttpError(401, 'E-Mail oder Passwort falsch');
+    return json({ user: r.user }, { headers: { 'set-cookie': sessionCookie(r.token) } });
+  }
+  if (path === '/api/auth/logout' && method === 'POST') {
+    const s = await auth(request, env);
+    if (s) await accounts(env).logout(s.tokenHash);
+    return json({ ok: true }, { headers: { 'set-cookie': sessionCookie('', 0) } });
+  }
+
+  const s = await requireUser(request, env);
+  const headers = s.refresh ? { 'set-cookie': sessionCookie(s.token) } : {};
+  const uid = s.user.id;
+
+  if (path === '/api/auth/logout-all' && method === 'POST') {
+    await accounts(env).logoutAll(uid);
+    return json({ ok: true }, { headers: { 'set-cookie': sessionCookie('', 0) } });
+  }
+  if (path === '/api/auth/password' && method === 'POST') {
+    const b = await body(request, 10_000);
+    if (typeof b.password !== 'string' || b.password.length < 8 || b.password.length > 200) throw new HttpError(400, 'Passwort: mindestens 8 Zeichen');
+    const r = await accounts(env).changePassword({ userId: uid, old: String(b.old ?? ''), password: b.password, ip });
+    if (r.error === 'limit') throw new HttpError(429, 'Zu viele Versuche. Später nochmal.');
+    if (r.error) throw new HttpError(401, 'Altes Passwort falsch');
+    return json({ ok: true }, { headers });
+  }
+  if (path === '/api/me' && method === 'GET') return json({ user: s.user }, { headers });
+  if (path === '/api/me' && method === 'PATCH') {
+    const name = String((await body(request, 10_000)).name ?? '').trim().replace(/\s+/g, ' ');
+    if (!name || name.length > 40) throw new HttpError(400, 'Name fehlt');
+    return json({ user: await accounts(env).rename(uid, name) }, { headers });
+  }
+
+  // ---- groups ----
+  if (path === '/api/groups' && method === 'GET') {
+    const ids = await accounts(env).groups(uid);
+    const versions = await Promise.all(ids.map((id) => group(env, id).version(uid)));
+    return json({ groups: ids.map((id, i) => ({ id, version: versions[i] })).filter((g) => g.version) }, { headers });
+  }
+  if (path === '/api/groups' && method === 'POST') {
+    const b = await body(request);
+    if (!ID.test(b.group?.id ?? '')) throw new HttpError(400, 'Ungültig');
+    let r;
+    try {
+      r = await group(env, b.group.id).create({ group: { ...b.group, at: new Date().toISOString() }, userId: uid, meId: b.meId });
+    } catch {
+      throw new HttpError(400, 'Ungültig');
+    }
+    if (r.error) throw new HttpError(409, 'Ungültig');
+    await accounts(env).addMembership(uid, b.group.id);
+    return json(r, { headers });
+  }
+
+  let m = path.match(/^\/api\/join\/([a-z0-9]{6,32})\.([A-Za-z0-9_-]{10,40})$/);
+  if (m) {
+    const [, gid, secret] = m;
+    if (method === 'GET') {
+      const p = await group(env, gid).preview(secret, uid);
+      if (!p) throw new HttpError(404, 'Link ungültig');
+      return json(p, { headers });
+    }
+    if (method === 'POST') {
+      const b = await body(request, 10_000);
+      const r = await group(env, gid).join(secret, uid, {
+        memberId: typeof b.memberId === 'string' ? b.memberId : null,
+        name: typeof b.name === 'string' ? b.name : '',
+        newId: typeof b.newId === 'string' ? b.newId : '',
+      });
+      if (r.error === 'invite') throw new HttpError(404, 'Link ungültig');
+      if (r.error === 'taken') throw new HttpError(409, 'Schon vergeben');
+      if (r.error) throw new HttpError(400, 'Name fehlt');
+      await accounts(env).addMembership(uid, gid);
+      return json(r, { headers });
+    }
+  }
+
+  m = path.match(/^\/api\/groups\/([a-z0-9]{6,32})(\/.*)?$/);
+  if (m) {
+    const [, gid, rest = ''] = m;
+    const stub = group(env, gid);
+    if (rest === '' && method === 'GET') {
+      const g = await stub.get(uid);
+      if (!g) throw new HttpError(404, 'Nicht gefunden');
+      return json({ group: g }, { headers });
+    }
+    if (rest === '/ops' && method === 'POST') {
+      const b = await body(request);
+      if (!Array.isArray(b.ops)) throw new HttpError(400, 'Ungültig');
+      const r = await stub.ops(uid, b.ops);
+      if (r.error) throw new HttpError(404, 'Nicht gefunden');
+      return json(r, { headers });
+    }
+    if (rest === '/invite' && method === 'POST') {
+      const secret = await stub.invite(uid);
+      if (!secret) throw new HttpError(404, 'Nicht gefunden');
+      return json({ url: `${request.headers.get('origin')}/einladung/${gid}.${secret}` }, { headers });
+    }
+    const p = rest.match(/^\/photos\/([a-f0-9]{20})$/);
+    if (p && method === 'GET') {
+      const photo = await stub.photo(uid, p[1]);
+      if (!photo) throw new HttpError(404, 'Nicht gefunden');
+      return new Response(photo.data, { headers: { 'content-type': photo.mime, 'cache-control': 'private, max-age=31536000, immutable' } });
+    }
+  }
+
+  throw new HttpError(404, 'Nicht gefunden');
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    try {
+      return await api(request, env, ctx, url.pathname);
+    } catch (err) {
+      if (err instanceof HttpError) return json({ error: err.message }, { status: err.status });
+      console.error(err);
+      return json({ error: 'Fehler. Bitte nochmal versuchen.' }, { status: 500 });
+    }
+  },
+};

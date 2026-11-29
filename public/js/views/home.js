@@ -1,0 +1,74 @@
+// Start: totals across groups and the group list.
+import { html } from '../ui/html.js';
+import { icon } from '../ui/icons.js';
+import { avatar, groupTile, owed } from '../ui/bits.js';
+import { formatMoney } from '../core/money.js';
+import { balances } from '../core/balances.js';
+import { store } from '../store.js';
+import { countUp } from '../ui/motion.js';
+
+function myBalance(g) {
+  const me = store.me(g.id);
+  return me ? (balances(g)[me] ?? 0) : 0;
+}
+
+function totals(groups) {
+  const t = {};
+  for (const g of groups) t[g.currency] = (t[g.currency] ?? 0) + myBalance(g);
+  const pos = Object.entries(t).filter(([, v]) => v > 0);
+  const neg = Object.entries(t).filter(([, v]) => v < 0);
+  return { pos, neg };
+}
+
+function hero(groups) {
+  const { pos, neg } = totals(groups);
+  const line = (label, list, tone) =>
+    list.length
+      ? html`<div class="hero-line">
+          <span class="hero-label">${label}</span>
+          ${list.map(([cur, v]) => html`<span class="hero-amt ${tone}" data-count="${Math.abs(v)}" data-cur="${cur}" data-key="home-${tone}-${cur}">${formatMoney(Math.abs(v), cur)}</span>`)}
+        </div>`
+      : '';
+  if (!pos.length && !neg.length) return html`<div class="hero"><span class="hero-label">Alles ausgeglichen</span></div>`;
+  return html`<div class="hero">${line('Du bekommst', pos, 'pos')}${line('Du schuldest', neg, 'neg')}</div>`;
+}
+
+function card(g) {
+  const b = myBalance(g);
+  const active = g.members.filter((m) => !m.archived).length;
+  return html`
+    <a class="group-card pressable" href="/g/${g.id}">
+      ${groupTile(g)}
+      <span class="group-card-main">
+        <span class="group-card-name">${g.name}</span>
+        <span class="sub">${active} Personen</span>
+      </span>
+      <span class="group-card-bal row-end">${owed(b, g.currency)}</span>
+    </a>`;
+}
+
+export default {
+  live: true,
+  render() {
+    const groups = store.groups();
+    return html`
+      <div class="screen home">
+        <header class="bar bar-home">
+          <a class="profile-btn pressable" href="/profil" aria-label="Profil">${avatar(store.user(), 'sm')}</a>
+          <h1 class="large-title">Gruppen</h1>
+          ${store.online() ? '' : html`<span class="offline-pill">${icon('wifiOff')}Offline</span>`}
+          <a class="icon-btn filled" href="/neu" aria-label="Neue Gruppe">${icon('plus')}</a>
+        </header>
+        ${groups.length
+          ? html`${hero(groups)}<div class="group-list">${groups.map(card)}</div>`
+          : html`<div class="empty">
+              <div class="empty-emoji">🧾</div>
+              <p>Noch keine Gruppen</p>
+              <a class="btn primary" href="/neu">Gruppe erstellen</a>
+            </div>`}
+      </div>`;
+  },
+  mount(root) {
+    countUp(root);
+  },
+};

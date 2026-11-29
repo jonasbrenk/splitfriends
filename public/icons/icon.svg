@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="rgb(32,168,148)"/><stop offset="1" stop-color="rgb(12,104,92)"/></linearGradient>
+<clipPath id="l"><path d="M0 0H50.9L46.4 100H0Z" transform="rotate(0)"/></clipPath><clipPath id="r"><path d="M55.3 0H100V100H50.8Z"/></clipPath></defs>
+<rect width="100" height="100" rx="22" fill="url(#g)"/>
+<circle cx="50" cy="50" r="27" fill="#fff" clip-path="url(#l)" transform="rotate(-19.3 50 50)"/>
+<circle cx="50" cy="50" r="27" fill="#fff" fill-opacity=".62" clip-path="url(#r)" transform="rotate(-19.3 50 50)"/>
+</svg>

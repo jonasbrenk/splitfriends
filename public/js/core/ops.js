@@ -1,0 +1,173 @@
+// Group changes as operations. The same code runs on the phone (instantly, also offline)
+// and on the server (authoritative). Pure: no DOM, no storage.
+import { buildExpense, buildPayment } from './expense.js';
+import { checkSplit } from './split.js';
+import { CURRENCIES } from './money.js';
+import { CATEGORIES } from './categories.js';
+
+const ID = /^[a-z0-9]{6,32}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const COLORS = ['terracotta', 'ocean', 'forest', 'plum', 'sun', 'rose', 'teal', 'slate'];
+const MAX_CENTS = 1e11;
+
+export class OpError extends Error {}
+const fail = (msg) => {
+  throw new OpError(msg);
+};
+const need = (ok, msg) => ok || fail(msg);
+
+const text = (v, max) => {
+  need(typeof v === 'string', 'text');
+  const t = v.trim().replace(/\s+/g, ' ');
+  need(t.length > 0 && t.length <= max, 'text length');
+  return t;
+};
+const photo = (v) => need(v === null || (typeof v === 'string' && v.length < 3_000_000 && /^(data:image\/(jpeg|png|webp);base64,|\/api\/groups\/[a-z0-9]+\/photos\/[a-f0-9]{20}$)/.test(v)), 'photo') && v;
+const cents = (v) => need(Number.isInteger(v) && v > 0 && v <= MAX_CENTS, 'amount') && v;
+const member = (g, id) => g.members.find((m) => m.id === id) ?? fail('member');
+
+/** A fresh, empty group document. */
+export function newGroup({ id, name, emoji, color, photo: p = null, currency, members, at }) {
+  need(ID.test(id), 'id');
+  need(Array.isArray(members) && members.length > 0 && members.length <= 50, 'members');
+  need(CURRENCIES.includes(currency), 'currency');
+  need(COLORS.includes(color), 'color');
+  return {
+    id,
+    name: text(name, 60),
+    emoji: text(emoji, 16),
+    color,
+    photo: photo(p),
+    currency,
+    simplify: true,
+    members: members.map((m) => (need(ID.test(m.id), 'member id'), { id: m.id, name: text(m.name, 40), archived: false })),
+    expenses: [],
+    log: [],
+    createdAt: at,
+  };
+}
+
+function expenseInput(g, i) {
+  need(i && typeof i === 'object', 'input');
+  need(ID.test(i.id), 'id');
+  need(CATEGORIES.some((c) => c.id === i.category), 'category');
+  need(CURRENCIES.includes(i.currency), 'currency');
+  need(DATE.test(i.date), 'date');
+  need(typeof i.rate === 'number' && i.rate > 0 && i.rate < 1e7, 'rate');
+  member(g, i.paidBy);
+  const s = i.split;
+  need(s && ['equal', 'exact', 'percent', 'shares'].includes(s.mode) && s.values && typeof s.values === 'object', 'split');
+  for (const [id, v] of Object.entries(s.values)) {
+    member(g, id);
+    need(typeof v === 'number' && Number.isFinite(v) && v >= 0, 'split value');
+  }
+  const amount = cents(i.amount);
+  need(checkSplit(amount, s).ok, 'split sum');
+  return {
+    id: i.id,
+    title: text(i.title, 80),
+    category: i.category,
+    amount,
+    currency: i.currency,
+    rate: i.rate,
+    date: i.date,
+    paidBy: i.paidBy,
+    split: { mode: s.mode, values: s.values },
+    note: typeof i.note === 'string' ? i.note.slice(0, 1000) : '',
+    photo: photo(i.photo ?? null),
+  };
+}
+
+function log(g, op, actor, action, expenseId) {
+  g.log.push({ id: op.id, at: op.at, by: actor, action, expenseId });
+}
+
+/**
+ * Applies `op` to group `g` (mutates). `actor` is the member id of whoever made the change.
+ * Throws OpError when the op is invalid; then `g` is unchanged.
+ */
+export function apply(g, op, actor) {
+  need(op && ID.test(op.id) && typeof op.at === 'string', 'op');
+  switch (op.type) {
+    case 'group.update': {
+      const p = op.patch ?? {};
+      const next = {};
+      if ('name' in p) next.name = text(p.name, 60);
+      if ('emoji' in p) next.emoji = text(p.emoji, 16);
+      if ('color' in p) next.color = need(COLORS.includes(p.color), 'color') && p.color;
+      if ('photo' in p) next.photo = photo(p.photo);
+      if ('simplify' in p) next.simplify = !!p.simplify;
+      if ('currency' in p) {
+        need(CURRENCIES.includes(p.currency), 'currency');
+        need(g.expenses.length === 0 || p.currency === g.currency, 'currency locked');
+        next.currency = p.currency;
+      }
+      Object.assign(g, next);
+      return;
+    }
+    case 'member.add': {
+      need(ID.test(op.member?.id) && !g.members.some((m) => m.id === op.member.id), 'member id');
+      need(g.members.length < 50, 'too many');
+      g.members.push({ id: op.member.id, name: text(op.member.name, 40), archived: false });
+      return;
+    }
+    case 'member.update': {
+      const m = member(g, op.memberId);
+      const p = op.patch ?? {};
+      const name = 'name' in p ? text(p.name, 40) : m.name;
+      if ('archived' in p) need(!p.archived || m.id !== actor, 'self');
+      m.name = name;
+      if ('archived' in p) m.archived = !!p.archived;
+      return;
+    }
+    case 'expense.save': {
+      const input = expenseInput(g, op.input);
+      const built = buildExpense(input, g.currency);
+      const i = g.expenses.findIndex((e) => e.id === built.id);
+      if (i >= 0) {
+        need(g.expenses[i].type === 'expense', 'type');
+        g.expenses[i] = { ...g.expenses[i], ...built, deleted: g.expenses[i].deleted, updatedAt: op.at };
+        log(g, op, actor, 'edit', built.id);
+      } else {
+        g.expenses.push({ ...built, createdAt: op.at, createdBy: actor });
+        log(g, op, actor, 'add', built.id);
+      }
+      return;
+    }
+    case 'payment.add': {
+      const i = op.input ?? {};
+      need(ID.test(i.id) && !g.expenses.some((e) => e.id === i.id), 'id');
+      need(i.from !== i.to, 'same person');
+      member(g, i.from);
+      member(g, i.to);
+      need(DATE.test(i.date), 'date');
+      const e = buildPayment({ id: i.id, from: i.from, to: i.to, amount: cents(i.amount), currency: g.currency, date: i.date });
+      g.expenses.push({ ...e, createdAt: op.at, createdBy: actor });
+      log(g, op, actor, 'add', e.id);
+      return;
+    }
+    case 'expense.delete': {
+      const e = g.expenses.find((x) => x.id === op.expenseId) ?? fail('expense');
+      e.deleted = !!op.deleted;
+      log(g, op, actor, op.deleted ? 'delete' : 'restore', e.id);
+      return;
+    }
+    default:
+      fail('type');
+  }
+}
+
+/** Applies a list of ops on a copy; invalid ones are skipped. */
+export function applyAll(g, ops, actor) {
+  const copy = structuredClone(g);
+  for (const op of ops) {
+    try {
+      const trial = structuredClone(copy);
+      apply(trial, op, actor);
+      Object.assign(copy, trial);
+    } catch (err) {
+      if (!(err instanceof OpError)) throw err;
+    }
+  }
+  return copy;
+}

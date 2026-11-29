@@ -1,0 +1,113 @@
+// History router with View Transitions.
+// Views: { kind?: 'page'|'sheet', live?: bool, render(ctx) → html, mount?(root, ctx) → cleanup, theme?(ctx) → css colour }
+// Directions: forward/back slide horizontally, up/down for full-screen sheets, none for tab switches.
+
+const routes = [];
+const scrolls = new Map();
+const app = () => document.getElementById('app');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+let current = null;
+let index = history.state?.i ?? 0;
+history.scrollRestoration = 'manual';
+if (!history.state) history.replaceState({ i: 0 }, '');
+
+export function route(pattern, view) {
+  const keys = [];
+  const re = new RegExp(`^${pattern.replace(/:(\w+)/g, (_, k) => (keys.push(k), '([^/]+)'))}/?$`);
+  routes.push({ re, keys, view });
+}
+
+function match(path) {
+  for (const r of routes) {
+    const m = path.match(r.re);
+    if (m) return { view: r.view, params: Object.fromEntries(r.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])) };
+  }
+  return match('/');
+}
+
+export function navigate(to, { replace = false, dir } = {}) {
+  scrolls.set(index, scrollY);
+  if (replace) history.replaceState({ i: index }, '', to);
+  else history.pushState({ i: ++index }, '', to);
+  render(dir ?? (replace ? 'none' : 'forward'), replace ? scrollY : undefined);
+}
+
+/** Go back in history, or replace with `fallback` when the page was opened directly. */
+export function back(fallback = '/') {
+  if (index > 0) history.back();
+  else navigate(fallback, { replace: true, dir: 'back' });
+}
+
+/** Re-render the current view in place (after a store change). */
+export function refresh() {
+  if (current?.view.live) render('none', scrollY);
+}
+
+let guardFn = null;
+/** `fn(path)` may return another path to show instead (e.g. the login when signed out). */
+export function guard(fn) {
+  guardFn = fn;
+}
+
+function render(dir, keepY) {
+  const to = guardFn?.(location.pathname + location.search);
+  if (to && to !== location.pathname + location.search) history.replaceState(history.state, '', to);
+  const { view, params } = match(location.pathname);
+  const ctx = { params, query: new URLSearchParams(location.search) };
+  const kind = view.kind ?? 'page';
+  const prevKind = current?.view.kind ?? 'page';
+  let d = dir;
+  if (d === 'forward' && kind === 'sheet' && prevKind !== 'sheet') d = 'up';
+  if (d === 'back' && prevKind === 'sheet' && kind !== 'sheet') d = 'down';
+  const y = keepY ?? (dir === 'back' ? (scrolls.get(index) ?? 0) : 0);
+
+  const update = () => {
+    current?.cleanup?.();
+    const root = app();
+    root.innerHTML = view.render(ctx);
+    root.dataset.kind = kind;
+    scrollTo(0, y);
+    current = { view, ctx, cleanup: view.mount?.(root, ctx) };
+    setTheme(view.theme?.(ctx));
+  };
+
+  if (!document.startViewTransition || d === 'none' || !current || reduced.matches) return update();
+  const doc = document.documentElement;
+  doc.dataset.dir = d;
+  const t = document.startViewTransition(update);
+  t.finished.finally(() => {
+    if (doc.dataset.dir === d) delete doc.dataset.dir;
+  });
+}
+
+function setTheme(color) {
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
+    meta.content = color ?? meta.dataset.default;
+  }
+}
+
+export function start() {
+  addEventListener('popstate', (e) => {
+    const i = e.state?.i ?? 0;
+    scrolls.set(index, scrollY);
+    const dir = e.hasUAVisualTransition ? 'none' : i < index ? 'back' : 'forward';
+    index = i;
+    render(dir, dir === 'back' || dir === 'none' ? (scrolls.get(i) ?? 0) : 0);
+  });
+
+  document.addEventListener('click', (e) => {
+    const backBtn = e.target.closest('[data-back]');
+    if (backBtn) {
+      e.preventDefault();
+      back(backBtn.dataset.back || '/');
+      return;
+    }
+    const a = e.target.closest('a[href]');
+    if (!a || a.target || a.origin !== location.origin || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    navigate(a.pathname + a.search, { replace: a.hasAttribute('data-replace'), dir: a.dataset.dir });
+  });
+
+  render('none');
+}

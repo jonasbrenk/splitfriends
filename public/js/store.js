@@ -1,0 +1,235 @@
+// App state: the signed-in user and their groups.
+// Every change is an op: applied locally at once (works offline), queued in an outbox, sent to the server.
+// The server's answer replaces the local copy; ops not yet confirmed are re-applied on top.
+import { api, ApiError } from './api.js';
+import { db } from './db.js';
+import { applyAll, newGroup } from './core/ops.js';
+import { uid } from './core/expense.js';
+
+const subs = new Set();
+let user = null;
+let server = {}; // gid → group as last confirmed by the server
+let outbox = []; // { id, gid, kind: 'create' | 'op', ... }
+let order = []; // group ids, newest first
+const views = new Map(); // gid → group with pending ops applied
+let syncing = null;
+let online = navigator.onLine;
+
+const now = () => new Date().toISOString();
+
+function changed() {
+  views.clear();
+  db.set('state', { user, server, outbox, order }).catch(() => {});
+  subs.forEach((fn) => fn());
+}
+
+function view(gid) {
+  if (!views.has(gid)) {
+    const base = server[gid];
+    if (!base) return null;
+    const ops = outbox.filter((o) => o.gid === gid && o.kind === 'op').map((o) => o.op);
+    views.set(gid, ops.length ? applyAll(base, ops, base.me) : base);
+  }
+  return views.get(gid);
+}
+
+function queue(gid, op) {
+  outbox.push({ id: op.id, gid, kind: 'op', op: { ...op, at: now() } });
+  changed();
+  sync();
+}
+
+function setOnline(v) {
+  if (online !== v) {
+    online = v;
+    subs.forEach((fn) => fn());
+  }
+}
+
+/** Sends the outbox, then pulls groups that changed elsewhere. One run at a time. */
+function sync() {
+  if (!user) return Promise.resolve();
+  syncing ??= (async () => {
+    try {
+      await flush();
+      await pull();
+      setOnline(true);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) await signedOut();
+      else if (!(err instanceof ApiError)) setOnline(false);
+    } finally {
+      syncing = null;
+    }
+  })();
+  return syncing;
+}
+
+async function flush() {
+  while (outbox.length) {
+    const first = outbox[0];
+    if (first.kind === 'create') {
+      try {
+        const r = await api('/groups', { method: 'POST', body: { group: first.group, meId: first.meId } });
+        server[first.gid] = r.group;
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.status >= 500 || err.status === 401) throw err;
+        // Rejected for good: drop the local group.
+        delete server[first.gid];
+        order = order.filter((id) => id !== first.gid);
+        outbox = outbox.filter((o) => o.gid !== first.gid);
+        changed();
+        continue;
+      }
+      outbox.shift();
+      changed();
+      continue;
+    }
+    const batch = [];
+    for (const o of outbox) {
+      if (o.kind !== 'op' || o.gid !== first.gid) break;
+      batch.push(o);
+    }
+    try {
+      const r = await api(`/groups/${first.gid}/ops`, { method: 'POST', body: { ops: batch.map((o) => o.op) } });
+      server[first.gid] = r.group;
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status >= 500 || err.status === 401) throw err;
+    }
+    const sent = new Set(batch.map((o) => o.id));
+    outbox = outbox.filter((o) => !sent.has(o.id));
+    changed();
+  }
+}
+
+async function pull() {
+  const { groups } = await api('/groups');
+  let dirty = false;
+  for (const { id, version } of groups) {
+    if (server[id]?.version === version || outbox.some((o) => o.gid === id)) continue;
+    server[id] = (await api(`/groups/${id}`)).group;
+    if (!order.includes(id)) order.unshift(id);
+    dirty = true;
+  }
+  const known = new Set(groups.map((g) => g.id));
+  for (const id of Object.keys(server)) {
+    if (!known.has(id) && !outbox.some((o) => o.gid === id)) {
+      delete server[id];
+      order = order.filter((x) => x !== id);
+      dirty = true;
+    }
+  }
+  if (dirty) changed();
+}
+
+async function signedOut() {
+  user = null;
+  server = {};
+  outbox = [];
+  order = [];
+  await db.clear().catch(() => {});
+  await caches.delete('photos').catch(() => {});
+  changed();
+}
+
+function signedIn(u) {
+  user = u;
+  changed();
+  return sync();
+}
+
+export const store = {
+  subscribe(fn) {
+    subs.add(fn);
+    return () => subs.delete(fn);
+  },
+
+  async init() {
+    const saved = await db.get('state').catch(() => null);
+    if (saved) ({ user, server, outbox, order } = saved);
+    if (!user) {
+      // A session cookie may exist without local data (e.g. after reinstalling).
+      try {
+        user = (await api('/me')).user;
+      } catch {
+        /* not signed in or offline */
+      }
+    }
+    addEventListener('online', () => sync());
+    addEventListener('offline', () => setOnline(false));
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && sync());
+    setInterval(() => document.visibilityState === 'visible' && sync(), 20_000);
+    sync();
+  },
+
+  sync,
+  user: () => user,
+  online: () => online,
+  pending: () => outbox.length,
+
+  // ---- account ----
+  async register(name, email, password) {
+    await signedIn((await api('/auth/register', { method: 'POST', body: { name, email, password } })).user);
+  },
+  async login(email, password) {
+    await signedIn((await api('/auth/login', { method: 'POST', body: { email, password } })).user);
+  },
+  async logout(everywhere = false) {
+    await api(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' }).catch(() => {});
+    await signedOut();
+  },
+  async rename(name) {
+    user = (await api('/me', { method: 'PATCH', body: { name } })).user;
+    changed();
+  },
+  changePassword: (old, password) => api('/auth/password', { method: 'POST', body: { old, password } }),
+
+  // ---- reading ----
+  groups: () => order.map(view).filter(Boolean),
+  group: (id) => view(id),
+  me: (gid) => server[gid]?.me ?? null,
+  member: (g, id) => g.members.find((m) => m.id === id),
+  expense: (g, id) => g.expenses.find((e) => e.id === id),
+
+  // ---- groups ----
+  createGroup({ name, emoji, color, photo, currency, others }) {
+    const id = uid();
+    const meId = uid();
+    const members = [{ id: meId, name: user.name }, ...others.map((n) => ({ id: uid(), name: n }))];
+    const group = { id, name, emoji, color, photo, currency, members };
+    const g = newGroup({ ...group, at: now() });
+    server[id] = { ...g, members: g.members.map((m) => ({ ...m, claimed: m.id === meId })), me: meId, version: 0 };
+    order.unshift(id);
+    outbox.push({ id: uid(), gid: id, kind: 'create', group, meId });
+    changed();
+    sync();
+    return server[id];
+  },
+
+  async invite(gid) {
+    return (await api(`/groups/${gid}/invite`, { method: 'POST' })).url;
+  },
+  preview: (token) => api(`/join/${token}`),
+  async join(token, choice) {
+    const r = await api(`/join/${token}`, { method: 'POST', body: { ...choice, newId: uid() } });
+    server[r.group.id] = r.group;
+    if (!order.includes(r.group.id)) order.unshift(r.group.id);
+    changed();
+    return r.group;
+  },
+
+  updateGroup: (gid, patch) => queue(gid, { id: uid(), type: 'group.update', patch }),
+  addMember: (gid, name) => queue(gid, { id: uid(), type: 'member.add', member: { id: uid(), name } }),
+  updateMember: (gid, memberId, patch) => queue(gid, { id: uid(), type: 'member.update', memberId, patch }),
+
+  saveExpense(gid, input) {
+    const id = input.id ?? uid();
+    queue(gid, { id: uid(), type: 'expense.save', input: { ...input, id } });
+    return { id };
+  },
+  addPayment(gid, { from, to, amount, date }) {
+    const id = uid();
+    queue(gid, { id: uid(), type: 'payment.add', input: { id, from, to, amount, date } });
+    return { id };
+  },
+  setDeleted: (gid, expenseId, deleted) => queue(gid, { id: uid(), type: 'expense.delete', expenseId, deleted }),
+};
