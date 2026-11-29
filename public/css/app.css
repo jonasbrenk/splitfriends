@@ -674,10 +674,21 @@ a.row:active, button.row:active, .swipe-content:active { background: var(--surfa
 
 /* ---------- sheets (pickers) ---------- */
 
-.sheet-wrap { position: fixed; left: 0; right: 0; top: var(--vv-top, 0); height: var(--vv-h, 100%); z-index: 100; }
+.sheet-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--vv-top, 0);
+  height: var(--vv-h, 100%);
+  z-index: 100;
+  /* Glides to its new place when the keyboard opens instead of jumping. */
+  transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* The sheet's surface continues below it, so the translucent keyboard bar never shows the page. */
+.sheet::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 100vh; background: inherit; }
 .kb-open .sheet { padding-bottom: 8px; max-height: calc(var(--vv-h, 100dvh) - 24px); }
 .kb-proxy { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; font-size: 16px; border: 0; padding: 0; pointer-events: none; }
-.sheet-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.36); opacity: 0; transition: opacity 0.3s; }
+.sheet-backdrop { position: absolute; inset: -100vh 0; touch-action: none; background: rgba(0, 0, 0, 0.36); opacity: 0; transition: opacity 0.3s; }
 .sheet {
   position: absolute;
   left: 0;

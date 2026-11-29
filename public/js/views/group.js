@@ -334,6 +334,7 @@ export function groupView(tab) {
       const clamp = (v) => Math.min(1, Math.max(0, v));
       let frame = 0;
       const onScroll = () => {
+        if (document.body.style.position === 'fixed') return; // page frozen behind a sheet
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           const barH = bar.offsetHeight;

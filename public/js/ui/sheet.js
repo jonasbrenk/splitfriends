@@ -17,6 +17,25 @@ if (vv) {
   sync();
 }
 
+// While a sheet is open the page behind is frozen: no scrolling, and iOS cannot shift it when a field gets focus.
+let locks = 0;
+let lockedY = 0;
+const stopTouch = (e) => {
+  if (!e.target.closest('.sheet-body')) e.preventDefault();
+};
+function lockPage() {
+  if (locks++) return;
+  lockedY = scrollY;
+  Object.assign(document.body.style, { position: 'fixed', top: `${-lockedY}px`, left: '0', right: '0' });
+  root().addEventListener('touchmove', stopTouch, { passive: false });
+}
+function unlockPage() {
+  if (--locks) return;
+  Object.assign(document.body.style, { position: '', top: '', left: '', right: '' });
+  scrollTo(0, lockedY);
+  root().removeEventListener('touchmove', stopTouch);
+}
+
 /**
  * iOS opens the keyboard only for a focus() inside the tap, on a visible field. The sheet's field is still
  * off-screen then, so a hidden helper field takes the focus first and hands it over once the sheet is in place.
@@ -64,6 +83,7 @@ export function openSheet({ title = '', body, done = '', mount, cls = '', focus 
       sheet.style.transform = '';
       setTimeout(() => {
         node.remove();
+        unlockPage();
         resolve();
       }, 320);
     };
@@ -71,6 +91,7 @@ export function openSheet({ title = '', body, done = '', mount, cls = '', focus 
     node.querySelector('.sheet-backdrop').addEventListener('click', close);
     node.querySelector('[data-done]')?.addEventListener('click', close);
     dragToClose(sheet, close);
+    lockPage();
     root().append(node);
     const proxy = focus && keyboardProxy();
     mount?.(node, close);
