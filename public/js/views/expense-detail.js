@@ -4,7 +4,7 @@ import { icon } from '../ui/icons.js';
 import { avatar, catTile, memberName, dayLabel, timeLabel, owedInline } from '../ui/bits.js';
 import { formatMoney } from '../core/money.js';
 import { category } from '../core/categories.js';
-import { ownEffect, originalShares, effectFor } from '../core/balances.js';
+import { ownEffect, originalShares } from '../core/balances.js';
 import { store } from '../store.js';
 import { back } from '../router.js';
 import { toast } from '../ui/toast.js';
@@ -23,7 +23,7 @@ export default {
     const name = (id) => memberName(g, id, me);
     const isPay = e.type === 'payment';
     const to = isPay ? Object.keys(e.shares)[0] : null;
-    const fx = me ? effectFor(e, me) : null;
+    const fx = me ? ownEffect(e, me) : null;
     const cur = e.currency;
     const history = g.log.filter((l) => l.expenseId === e.id).reverse();
 
@@ -44,7 +44,7 @@ export default {
             : ''}
           <div class="sub">${dayLabel(e.date)}${isPay ? ' · Zahlung' : ` · ${category(e.category).name}`}</div>
           ${fx?.involved && fx.net !== 0
-            ? html`<div class="detail-effect">${owedInline(fx.net, g.currency)}</div>`
+            ? html`<div class="detail-effect">${owedInline(fx.net, cur)}</div>`
             : ''}
           ${e.deleted ? html`<div class="pill warn">Gelöscht</div>` : ''}
         </div>

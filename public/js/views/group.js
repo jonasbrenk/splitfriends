@@ -3,7 +3,7 @@ import { html } from '../ui/html.js';
 import { icon } from '../ui/icons.js';
 import { avatar, catTile, owed, memberName, dayLabel, GROUP_COLORS } from '../ui/bits.js';
 import { formatMoney } from '../core/money.js';
-import { balances, effectFor, transfers as groupTransfers, live, stats } from '../core/balances.js';
+import { balances, ownEffect, transfers as groupTransfers, live, stats } from '../core/balances.js';
 import { CATEGORIES } from '../core/categories.js';
 import { store } from '../store.js';
 import { navigate } from '../router.js';
@@ -106,14 +106,14 @@ function expenseRow(g, e, me) {
     const paid = formatMoney(e.amount, e.currency);
     sub = e.paidBy === me ? `Du zahltest ${paid}` : `${payer} zahlte ${paid}`;
   }
-  // What it means for me, always in the group currency (foreign amounts converted).
-  const fx = me ? effectFor(e, me) : { involved: false, net: 0 };
+  // A row speaks one currency: the expense's own. Totals and balances are in the group currency.
+  const fx = me ? ownEffect(e, me) : { involved: false, net: 0 };
   let right;
   const to = e.type === 'payment' ? Object.keys(e.shares)[0] : null;
   if (e.type === 'payment' && (e.paidBy === me || to === me))
     right = html`<span class="eff-label">${e.paidBy === me ? 'gezahlt' : 'erhalten'}</span><span class="amt">${formatMoney(e.base, g.currency)}</span>`;
   else if (!fx.involved) right = html`<span class="sub">nicht beteiligt</span>`;
-  else right = owed(fx.net, g.currency);
+  else right = owed(fx.net, e.currency);
 
   return html`
     <li class="swipe" data-id="${e.id}">
@@ -326,8 +326,8 @@ export function groupView(tab) {
         root.querySelector(`.swipe[data-id="${flash}"]`)?.classList.add('flash');
       }
 
-      // The header scrolls up until only a bar-high strip of it is left; that strip stays pinned and becomes
-      // the bar (the photo itself, blurred). --t fades the large title out, --q blurs and shows the name.
+      // Everything scrolls normally. --t fades the large title out before it reaches the bar; the bar turns
+      // solid (same material as the tabs) only once the header is completely under it.
       const bar = root.querySelector('.g-bar');
       const head = root.querySelector('.g-head');
       const title = root.querySelector('.g-title');
@@ -337,13 +337,9 @@ export function groupView(tab) {
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           const barH = bar.offsetHeight;
-          root.style.setProperty('--head-h', `${head.offsetHeight}px`);
-          const solidAt = head.offsetHeight - barH;
-          const q = clamp((scrollY - (solidAt - 28)) / 28);
           const t = clamp((scrollY - (title.offsetTop - barH - 36)) / 36);
-          root.style.setProperty('--q', q.toFixed(3));
           root.style.setProperty('--t', t.toFixed(3));
-          bar.classList.toggle('scrolled', q > 0.5);
+          bar.classList.toggle('scrolled', scrollY >= head.offsetHeight - barH - 1);
         });
       };
       onScroll();

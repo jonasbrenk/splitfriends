@@ -3,7 +3,7 @@ import { html } from '../ui/html.js';
 import { icon } from '../ui/icons.js';
 import { avatar, memberName, dayLabel, owedInline } from '../ui/bits.js';
 import { formatMoney } from '../core/money.js';
-import { effectFor } from '../core/balances.js';
+import { ownEffect } from '../core/balances.js';
 import { store } from '../store.js';
 import { notFound } from './group.js';
 
@@ -32,7 +32,7 @@ export default {
       const what = e.type === 'payment'
         ? html`die Zahlung ${name(e.paidBy)} → ${name(Object.keys(e.shares)[0])} über ${formatMoney(e.amount, e.currency)}`
         : html`„${e.title}“`;
-      const fx = me && l.action !== 'delete' && e.type === 'expense' ? effectFor(e, me) : null;
+      const fx = me && l.action !== 'delete' && e.type === 'expense' ? ownEffect(e, me) : null;
       const time = new Date(l.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
       return html`
         <li>
@@ -40,7 +40,7 @@ export default {
             ${avatar(store.member(g, l.by), 'sm')}
             <span class="row-main">
               <span class="log-text">${who} ${has} ${what} ${VERB[l.action]}</span>
-              <span class="sub">${time}${fx?.involved && fx.net ? html` · ${owedInline(fx.net, g.currency)}` : ''}</span>
+              <span class="sub">${time}${fx?.involved && fx.net ? html` · ${owedInline(fx.net, e.currency)}` : ''}</span>
             </span>
           </a>
         </li>`;

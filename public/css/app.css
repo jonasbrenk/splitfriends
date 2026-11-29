@@ -331,13 +331,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .has-photo .g-people { background: rgba(0, 0, 0, 0.35); }
 .has-photo .g-people .av { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4); }
 
-/* Group header: scrolls up until a bar-high strip is left, which stays pinned as the top bar. The strip is
-   the header itself (photo or colour) – no separate overlay, no own blur (iOS blurs it behind the status bar). */
-.g-head {
-  position: sticky;
-  top: calc(var(--bar-h) - var(--head-h, 300px));
-  z-index: 10;
-}
+/* Group header scrolls normally (iOS blurs the content behind the status bar). The bar gets its background
+   only once the header is fully under it, in the same material as the sticky tabs: one surface, no band. */
 .g-title { opacity: calc(1 - var(--t, 0)); }
 .g-bar {
   position: fixed;
@@ -352,8 +347,22 @@ ul { margin: 0; padding: 0; list-style: none; }
   padding: calc(var(--safe-t) + 8px) 12px 8px;
   pointer-events: none;
 }
+.g-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.18s;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+.g-bar.scrolled::before { opacity: 1; }
 .g-bar > * { pointer-events: auto; }
-.g-bar.on-photo .icon-btn.glass { background: rgba(0, 0, 0, 0.32); color: #fff; }
+.g-bar .icon-btn.glass { transition: background 0.18s, color 0.18s; }
+.g-bar.on-photo:not(.scrolled) .icon-btn.glass { background: rgba(0, 0, 0, 0.32); color: #fff; }
+.g-bar.scrolled .icon-btn.glass { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text); }
 .compact-title {
   flex: 1;
   text-align: center;
@@ -361,10 +370,11 @@ ul { margin: 0; padding: 0; list-style: none; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  opacity: var(--q, 0);
-  transform: translateY(calc((1 - var(--q, 0)) * 6px));
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.18s, transform 0.18s var(--ease);
 }
-.g-bar.on-photo .compact-title { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.3); }
+.g-bar.scrolled .compact-title { opacity: 1; transform: none; }
 
 .g-summary {
   position: relative;
