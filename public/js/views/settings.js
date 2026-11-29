@@ -8,6 +8,7 @@ import { openSheet } from '../ui/sheet.js';
 import { pickEmoji, pickCurrency, promptText } from '../ui/pickers.js';
 import { pickPhoto } from '../ui/photo.js';
 import { toast } from '../ui/toast.js';
+import { getRate } from '../core/rates.js';
 import { notFound } from './group.js';
 
 export function swatches(selected) {
@@ -49,6 +50,23 @@ function memberSheet(g, m) {
   });
 }
 
+/** Explains the conversion; resolves true when confirmed. */
+function confirmConvert(g, currency) {
+  let ok = false;
+  return openSheet({
+    title: `In ${currency} umrechnen?`,
+    body: html`
+      <p class="sheet-text">Alle Schulden werden in ${currency} umgerechnet, jeweils zum Kurs vom Tag der Ausgabe. Die Originalbeträge bleiben erhalten.</p>
+      <button class="btn primary block" data-ok>Umrechnen</button>`,
+    mount(node, close) {
+      node.querySelector('[data-ok]').addEventListener('click', () => {
+        ok = true;
+        close();
+      });
+    },
+  }).then(() => ok);
+}
+
 export default {
   live: true,
   render({ params }) {
@@ -57,7 +75,6 @@ export default {
     const me = store.me(g.id);
     const bal = balances(g);
     const members = [...g.members].sort((a, b) => a.archived - b.archived);
-    const hasExpenses = g.expenses.some((e) => !e.deleted);
 
     return html`
       <div class="screen settings">
@@ -86,8 +103,8 @@ export default {
             </label>
           </li>
           <li>
-            <button class="row" data-currency ${hasExpenses ? 'disabled' : ''}>
-              <span class="row-main"><span class="row-title">Gruppenwährung</span><span class="sub">Alle Schulden werden darin berechnet</span></span><span class="row-end sub">${g.currency}</span>${hasExpenses ? '' : icon('chevron', 'row-chevron')}
+            <button class="row" data-currency>
+              <span class="row-main"><span class="row-title">Gruppenwährung</span><span class="sub">Alle Schulden werden darin berechnet</span></span><span class="row-end sub">${g.currency}</span>${icon('chevron', 'row-chevron')}
             </button>
           </li>
         </ul>
@@ -130,7 +147,21 @@ export default {
     });
     on('[data-currency]', async () => {
       const currency = await pickCurrency(g.currency, g.currency);
-      if (currency) store.updateGroup(g.id, { currency });
+      if (!currency || currency === g.currency) return;
+      const entries = g.expenses.filter((e) => e.currency !== currency);
+      if (!entries.length) return store.updateGroup(g.id, { currency });
+      if (!(await confirmConvert(g, currency))) return;
+      // Rate of each entry's own day; one request per currency and day.
+      const memo = new Map();
+      const rateOf = (e) => {
+        const k = `${e.currency}|${e.date}`;
+        if (!memo.has(k)) memo.set(k, getRate(e.currency, currency, e.date).catch(() => null));
+        return memo.get(k);
+      };
+      const found = await Promise.all(entries.map(rateOf));
+      if (found.some((r) => !r)) return toast('Kurse nicht verfügbar – Verbindung prüfen');
+      store.updateGroup(g.id, { currency, rates: Object.fromEntries(entries.map((e, i) => [e.id, found[i]])) });
+      toast(`In ${currency} umgerechnet`);
     });
     on('[data-add]', async () => {
       const name = await promptText({ title: 'Person hinzufügen', placeholder: 'Name', done: 'Hinzufügen' });

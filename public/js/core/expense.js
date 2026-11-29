@@ -34,7 +34,10 @@ export function buildExpense(input, baseCurrency) {
   };
 }
 
-export function buildPayment({ id, from, to, amount, currency, date }) {
+/** rate: units of the group currency per unit of `currency` (only when they differ). */
+export function buildPayment({ id, from, to, amount, currency, date, rate = 1 }, baseCurrency = currency) {
+  const foreign = currency !== baseCurrency;
+  const base = foreign ? Math.round(amount * rate) : amount;
   return {
     id: id ?? uid(),
     type: 'payment',
@@ -42,12 +45,12 @@ export function buildPayment({ id, from, to, amount, currency, date }) {
     category: null,
     amount,
     currency,
-    rate: 1,
-    base: amount,
+    rate: foreign ? rate : 1,
+    base,
     date,
     paidBy: from,
     split: null,
-    shares: { [to]: amount },
+    shares: { [to]: base },
     deleted: false,
   };
 }

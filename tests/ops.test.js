@@ -42,3 +42,24 @@ test('currency is locked once there are expenses', () => {
   apply(g, exp(10, { currency: 'EUR' }), 'aaaaaa');
   assert.throws(() => apply(g, { id: 'op11xxxx', at, type: 'group.update', patch: { currency: 'USD' } }, 'aaaaaa'), OpError);
 });
+
+test('group currency change converts every entry at its own rate, originals kept', async () => {
+  const { newGroup, apply } = await import('../public/js/core/ops.js');
+  const { balances } = await import('../public/js/core/balances.js');
+  const g = newGroup({ id: 'grp001', name: 'T', emoji: '🙂', color: 'ocean', currency: 'PEN', members: [{ id: 'aaaaaa', name: 'A' }, { id: 'bbbbbb', name: 'B' }], at: 'x' });
+  const eq = { mode: 'equal', values: { aaaaaa: 1, bbbbbb: 1 } };
+  apply(g, { id: 'op0001', at: 'x', type: 'expense.save', input: { id: 'exp001', title: 'Taxi', category: 'transport', amount: 10000, currency: 'PEN', rate: 1, date: '2026-11-20', paidBy: 'aaaaaa', split: eq } }, 'aaaaaa');
+  apply(g, { id: 'op0002', at: 'x', type: 'expense.save', input: { id: 'exp002', title: 'Board', category: 'fun', amount: 4000, currency: 'EUR', rate: 4, date: '2026-11-21', paidBy: 'bbbbbb', split: eq } }, 'aaaaaa');
+  apply(g, { id: 'op0003', at: 'x', type: 'payment.add', input: { id: 'pay001', from: 'bbbbbb', to: 'aaaaaa', amount: 2000, date: '2026-11-22' } }, 'aaaaaa');
+  assert.throws(() => apply(g, { id: 'op0004', at: 'x', type: 'group.update', patch: { currency: 'EUR', rates: { exp001: 0.25 } } }, 'aaaaaa'));
+  assert.equal(g.currency, 'PEN');
+  apply(g, { id: 'op0005', at: 'x', type: 'group.update', patch: { currency: 'EUR', rates: { exp001: 0.25, pay001: 0.25 } } }, 'aaaaaa');
+  assert.equal(g.currency, 'EUR');
+  const [taxi, board, pay] = g.expenses;
+  assert.deepEqual([taxi.amount, taxi.currency, taxi.base], [10000, 'PEN', 2500]);
+  assert.deepEqual([board.amount, board.currency, board.rate, board.base], [4000, 'EUR', 1, 4000]);
+  assert.deepEqual([pay.amount, pay.currency, pay.base, pay.shares.aaaaaa], [2000, 'PEN', 500, 500]);
+  const b = balances(g);
+  assert.equal(b.aaaaaa + b.bbbbbb, 0);
+  assert.equal(b.aaaaaa, 2500 - 1250 - 2000 - 500); // paid taxi, own share, own board share, received payment
+});

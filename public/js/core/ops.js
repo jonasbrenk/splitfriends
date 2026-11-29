@@ -78,6 +78,29 @@ function expenseInput(g, i) {
   };
 }
 
+/**
+ * Re-bases every expense and payment on a new group currency. Original amounts stay; `rates[expenseId]`
+ * (new group currency per unit of the entry's own currency) is required wherever the currencies differ.
+ */
+function convert(g, currency, rates) {
+  need(rates && typeof rates === 'object', 'rates');
+  const rateFor = (e) => {
+    if (e.currency === currency) return 1;
+    const r = rates[e.id];
+    need(typeof r === 'number' && Number.isFinite(r) && r > 0 && r < 1e7, 'rate');
+    return r;
+  };
+  return g.expenses.map((e) => {
+    const keep = { deleted: e.deleted, createdAt: e.createdAt, createdBy: e.createdBy, ...(e.updatedAt ? { updatedAt: e.updatedAt } : {}) };
+    if (e.type === 'payment') {
+      const to = Object.keys(e.shares)[0];
+      return { ...buildPayment({ id: e.id, from: e.paidBy, to, amount: e.amount, currency: e.currency, date: e.date, rate: rateFor(e) }, currency), ...keep };
+    }
+    const { id, title, category, amount, currency: cur, date, paidBy, split, note, photo: ph } = e;
+    return { ...buildExpense({ id, title, category, amount, currency: cur, rate: rateFor(e), date, paidBy, split, note, photo: ph }, currency), ...keep };
+  });
+}
+
 function log(g, op, actor, action, expenseId) {
   g.log.push({ id: op.id, at: op.at, by: actor, action, expenseId });
 }
@@ -97,12 +120,14 @@ export function apply(g, op, actor) {
       if ('color' in p) next.color = need(COLORS.includes(p.color), 'color') && p.color;
       if ('photo' in p) next.photo = photo(p.photo);
       if ('simplify' in p) next.simplify = !!p.simplify;
-      if ('currency' in p) {
+      let converted = null;
+      if ('currency' in p && p.currency !== g.currency) {
         need(CURRENCIES.includes(p.currency), 'currency');
-        need(g.expenses.length === 0 || p.currency === g.currency, 'currency locked');
+        converted = convert(g, p.currency, p.rates ?? {});
         next.currency = p.currency;
       }
       Object.assign(g, next);
+      if (converted) g.expenses = converted;
       return;
     }
     case 'member.add': {
@@ -141,7 +166,7 @@ export function apply(g, op, actor) {
       member(g, i.from);
       member(g, i.to);
       need(DATE.test(i.date), 'date');
-      const e = buildPayment({ id: i.id, from: i.from, to: i.to, amount: cents(i.amount), currency: g.currency, date: i.date });
+      const e = buildPayment({ id: i.id, from: i.from, to: i.to, amount: cents(i.amount), currency: g.currency, date: i.date }, g.currency);
       g.expenses.push({ ...e, createdAt: op.at, createdBy: actor });
       log(g, op, actor, 'add', e.id);
       return;

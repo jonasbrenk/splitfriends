@@ -111,7 +111,7 @@ function expenseRow(g, e, me) {
   let right;
   const to = e.type === 'payment' ? Object.keys(e.shares)[0] : null;
   if (e.type === 'payment' && (e.paidBy === me || to === me))
-    right = html`<span class="eff-label">${e.paidBy === me ? 'gezahlt' : 'erhalten'}</span><span class="amt">${formatMoney(e.base, g.currency)}</span>`;
+    right = html`<span class="eff-label">${e.paidBy === me ? 'gezahlt' : 'erhalten'}</span><span class="amt">${formatMoney(e.amount, e.currency)}</span>`;
   else if (!fx.involved) right = html`<span class="sub">nicht beteiligt</span>`;
   else right = owed(fx.net, e.currency);
 

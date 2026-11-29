@@ -15,7 +15,8 @@ export function balances(group) {
 
 /** Shares in the expense's own currency (base shares are rescaled for foreign currencies). */
 export function originalShares(e) {
-  if (e.type === 'payment' || e.rate === 1) return e.shares;
+  if (e.rate === 1) return e.shares;
+  if (e.type === 'payment') return { [Object.keys(e.shares)[0]]: e.amount };
   return splitShares(e.amount, e.split, e.id);
 }
 
