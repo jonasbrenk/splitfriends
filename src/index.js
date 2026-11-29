@@ -169,6 +169,11 @@ async function api(request, env, ctx, path) {
       if (!g) throw new HttpError(404, 'Nicht gefunden');
       return json({ group: g }, { headers });
     }
+    if (rest === '' && method === 'DELETE') {
+      if (!(await stub.destroy(uid))) throw new HttpError(404, 'Nicht gefunden');
+      await accounts(env).removeGroup(gid);
+      return json({ ok: true }, { headers });
+    }
     if (rest === '/ops' && method === 'POST') {
       const b = await body(request);
       if (!Array.isArray(b.ops)) throw new HttpError(400, 'Ungültig');

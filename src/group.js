@@ -101,6 +101,15 @@ export class Group extends DurableObject {
     return { group: this.#view(d.g, d.version, me), rejected };
   }
 
+  /** Deletes the group for everyone. Any member may do it. Returns false if not a member. */
+  destroy(userId) {
+    if (!this.#memberOf(userId)) return false;
+    this.ctx.storage.transactionSync(() => {
+      for (const t of ['doc', 'links', 'ops', 'photos', 'invite']) this.sql.exec(`DELETE FROM ${t}`);
+    });
+    return true;
+  }
+
   photo(userId, id) {
     if (!this.#memberOf(userId)) return null;
     const r = this.sql.exec('SELECT mime, data FROM photos WHERE id = ?', id).toArray()[0];

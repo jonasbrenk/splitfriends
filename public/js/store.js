@@ -222,6 +222,22 @@ export const store = {
     return r.group;
   },
 
+  /** Deletes the group for all members. Needs a connection, unless it never reached the server. */
+  async deleteGroup(gid) {
+    const local = outbox.some((o) => o.gid === gid && o.kind === 'create');
+    if (!local) {
+      try {
+        await api(`/groups/${gid}`, { method: 'DELETE' });
+      } catch (err) {
+        if (!(err instanceof ApiError && err.status === 404)) throw err; // 404: already gone
+      }
+    }
+    delete server[gid];
+    order = order.filter((id) => id !== gid);
+    outbox = outbox.filter((o) => o.gid !== gid);
+    changed();
+  },
+
   updateGroup: (gid, patch) => queue(gid, { id: uid(), type: 'group.update', patch }),
   addMember: (gid, name) => queue(gid, { id: uid(), type: 'member.add', member: { id: uid(), name } }),
   updateMember: (gid, memberId, patch) => queue(gid, { id: uid(), type: 'member.update', memberId, patch }),

@@ -116,6 +116,10 @@ export class Accounts extends DurableObject {
     this.sql.exec('INSERT OR IGNORE INTO memberships VALUES (?, ?, ?)', userId, groupId, Date.now());
   }
 
+  removeGroup(groupId) {
+    this.sql.exec('DELETE FROM memberships WHERE group_id = ?', groupId);
+  }
+
   groups(userId) {
     return this.sql.exec('SELECT group_id FROM memberships WHERE user_id = ? ORDER BY joined DESC', userId).toArray().map((r) => r.group_id);
   }
