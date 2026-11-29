@@ -326,8 +326,8 @@ export function groupView(tab) {
         root.querySelector(`.swipe[data-id="${flash}"]`)?.classList.add('flash');
       }
 
-      // Everything scrolls normally. --t fades the large title out before it reaches the bar; the bar turns
-      // solid (same material as the tabs) only once the header is completely under it.
+      // Everything scrolls normally. --t fades the large title out before it reaches the bar; --q turns the
+      // bar solid only once the header is completely under it.
       const bar = root.querySelector('.g-bar');
       const head = root.querySelector('.g-head');
       const title = root.querySelector('.g-title');
@@ -338,8 +338,11 @@ export function groupView(tab) {
         frame = requestAnimationFrame(() => {
           const barH = bar.offsetHeight;
           const t = clamp((scrollY - (title.offsetTop - barH - 36)) / 36);
+          // Bar background only once the header is completely under the bar: never a band over the photo.
+          const q = scrollY >= head.offsetHeight - barH - 1 ? 1 : 0;
           root.style.setProperty('--t', t.toFixed(3));
-          bar.classList.toggle('scrolled', scrollY >= head.offsetHeight - barH - 1);
+          root.style.setProperty('--q', q);
+          bar.classList.toggle('scrolled', q === 1);
         });
       };
       onScroll();

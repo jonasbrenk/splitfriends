@@ -314,7 +314,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   mask-image: linear-gradient(180deg, #000 45%, transparent 100%);
   opacity: 0.75;
 }
-.g-head.has-photo { min-height: calc(var(--safe-t) + 300px); color: #fff; background: var(--gc); }
+.g-head.has-photo { min-height: calc(var(--safe-t) + 300px); color: #fff; background: #000; }
 .g-head.has-photo .g-cover::after {
   content: '';
   position: absolute;
@@ -340,8 +340,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .has-photo .g-people { background: rgba(0, 0, 0, 0.35); }
 .has-photo .g-people .av { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.4); }
 
-/* Group header scrolls normally (iOS blurs the content behind the status bar). The bar gets its background
-   only once the header is fully under it, in the same material as the sticky tabs: one surface, no band. */
+/* Top bar of a group: transparent with floating buttons over the header; solid with the name once the
+   header has scrolled away (--q 0 → 1, set while scrolling). */
 .g-title { opacity: calc(1 - var(--t, 0)); }
 .g-bar {
   position: fixed;
@@ -354,24 +354,45 @@ ul { margin: 0; padding: 0; list-style: none; }
   align-items: center;
   gap: 8px;
   padding: calc(var(--safe-t) + 8px) 12px 8px;
-  pointer-events: none;
+  --btn-bg: rgba(255, 255, 255, 0.78);
+  --btn-fg: #16171a;
 }
+.g-bar.on-photo { --btn-bg: rgba(0, 0, 0, 0.38); --btn-fg: #fff; }
+@media (prefers-color-scheme: dark) { .g-bar { --btn-bg: rgba(40, 40, 44, 0.7); --btn-fg: #fff; } }
 .g-bar::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  opacity: 0;
-  transition: opacity 0.18s;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  opacity: var(--q, 0);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 0.5px 0 var(--sep);
+  transition: opacity 0.2s;
 }
-.g-bar.scrolled::before { opacity: 1; }
-.g-bar > * { pointer-events: auto; }
-.g-bar .icon-btn.glass { transition: background 0.18s, color 0.18s; }
-.g-bar.on-photo:not(.scrolled) .icon-btn.glass { background: rgba(0, 0, 0, 0.32); color: #fff; }
-.g-bar.scrolled .icon-btn.glass { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--text); }
+.g-bar .icon-btn.glass {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--btn-fg);
+  transition: color 0.2s, transform 0.2s var(--ease);
+}
+.g-bar .icon-btn.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--btn-bg);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  opacity: calc(1 - var(--q, 0));
+  transition: opacity 0.2s;
+}
+.g-bar.scrolled .icon-btn.glass { color: var(--text); }
 .compact-title {
   flex: 1;
   text-align: center;
@@ -379,11 +400,9 @@ ul { margin: 0; padding: 0; list-style: none; }
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.18s, transform 0.18s var(--ease);
+  opacity: var(--q, 0);
+  transition: opacity 0.2s;
 }
-.g-bar.scrolled .compact-title { opacity: 1; transform: none; }
 
 .g-summary {
   position: relative;
