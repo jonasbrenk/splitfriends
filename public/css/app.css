@@ -361,22 +361,20 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 .g-bar.on-photo { --btn-bg: rgba(0, 0, 0, 0.38); --btn-fg: #fff; }
 @media (prefers-color-scheme: dark) { .g-bar { --btn-bg: rgba(40, 40, 44, 0.7); --btn-fg: #fff; } }
-/* Bar background = the top of the header itself (same image/emoji at the same place), greyed out as the
-   header scrolls away (--d). No separate colour, no seam: at the top it is pixel-identical to the header. */
-.g-bar-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.g-head-ghost { position: absolute; top: 0; left: 0; right: 0; height: var(--head-h, 300px); min-height: 0; padding: 0; }
-/* No background colour on anything fixed at the top: iOS 26 paints the notch area with it. */
-.g-head-ghost.has-photo { background-color: transparent; }
-.g-head-ghost:not(.has-photo) { background-color: transparent; }
-.g-bar-bg::after {
-  content: '';
+/* Bar background once the header is gone: the whole group image, greyed and blurred. Never a background-colour
+   (iOS 26 paints the notch area with the background-colour of fixed elements at the top). */
+.g-bar-bg {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-  opacity: var(--d, 0);
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--q, 0);
+  transition: opacity 0.25s;
+  background-image: linear-gradient(160deg, color-mix(in srgb, var(--g) 70%, #777), color-mix(in srgb, var(--g-dark) 70%, #555));
 }
-.g-bar.on-photo .g-bar-bg::after { background: rgba(0, 0, 0, 0.42); }
-.g-bar-bg .g-cover { filter: grayscale(calc(var(--d, 0) * 0.6)); }
+.g-bar-bg img { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; filter: blur(20px) grayscale(0.35) brightness(0.62); }
+.g-bar-bg span { position: absolute; right: 8%; top: 50%; transform: translateY(-50%) rotate(-12deg); font-size: 120px; filter: blur(14px) grayscale(0.3); opacity: 0.7; }
 .g-bar .icon-btn.glass {
   position: relative;
   isolation: isolate;
@@ -406,7 +404,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   opacity: var(--q, 0);
   transition: opacity 0.2s;
 }
-.g-bar.on-photo .compact-title { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35); }
+.g-bar .compact-title { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35); }
 
 .g-summary {
   position: relative;
