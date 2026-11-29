@@ -89,10 +89,17 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 /* ---------- bars & buttons ---------- */
 
+/* Top bars are fixed (not sticky): on iOS a sticky bar is dragged along by the overscroll bounce. */
 .bar {
-  position: sticky;
+  position: fixed;
   top: 0;
-  z-index: 10;
+  left: 0;
+  right: 0;
+  max-width: 640px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  height: var(--bar-h);
+  z-index: 25;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -105,7 +112,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 .sheet-bar { background: color-mix(in srgb, var(--surface) 85%, transparent); }
 @media (prefers-color-scheme: dark) { .sheet-bar { background: color-mix(in srgb, #101012 85%, transparent); } }
 .bar-title { flex: 1; text-align: center; font-size: 17px; font-weight: 600; }
-.bar-home { padding: calc(var(--safe-t) + 12px) 16px 12px; background: color-mix(in srgb, var(--bg) 88%, transparent); }
+.screen:has(> .bar) { padding-top: var(--bar-h); }
+.screen.home { --bar-h: calc(var(--safe-t) + 68px); }
+.bar-home { padding: calc(var(--safe-t) + 12px) 16px 12px; }
 .large-title { flex: 1; font-size: 34px; font-weight: 700; letter-spacing: -0.025em; }
 
 .icon-btn {
