@@ -15,7 +15,7 @@ import { navigate } from '../router.js';
 function addMenu() {
   let to = null;
   openSheet({
-    title: 'Gruppe',
+    title: 'Gruppe hinzufügen',
     body: html`<ul class="list pick">
       <li><button class="row" data-to="/neu"><span class="av add">${icon('plus')}</span><span class="row-main"><span class="row-title">Neue Gruppe</span><span class="sub">Für eine Reise, die WG, einen Abend</span></span>${icon('chevron', 'row-chevron')}</button></li>
       <li><button class="row" data-to="/beitreten"><span class="av add">${icon('link')}</span><span class="row-main"><span class="row-title">Gruppe beitreten</span><span class="sub">Mit einem Einladungslink</span></span>${icon('chevron', 'row-chevron')}</button></li>
@@ -152,6 +152,8 @@ export default {
               <div class="hero-wrap" ${query ? 'hidden' : ''}>${groups.length > 1 ? hero(groups) : ''}</div>
               <div class="group-list">${groups.map(card)}</div>
               <p class="empty small no-hits" ${groups.some(matches) ? 'hidden' : ''}>Keine Gruppe gefunden</p>`
+          : store.invitations().length
+          ? html`<a class="link center-link" href="/neu">Oder eigene Gruppe erstellen</a>`
           : html`<div class="empty">
               ${illustration('groups')}
               <p>Noch keine Gruppen</p>

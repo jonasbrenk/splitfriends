@@ -220,7 +220,7 @@ export default {
     });
     // Invitation by e-mail: arrives in their app (or waits until they register with that address).
     on('[data-invite-email]', () => {
-      const free = store.group(g.id).members.filter((m) => !m.archived && !m.claimed && m.id !== me);
+      const free = store.group(g.id).members.filter((m) => !m.archived && !m.claimed && m.id !== store.me(g.id));
       openSheet({
         title: 'Per E-Mail einladen',
         cancel: true,

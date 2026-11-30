@@ -19,9 +19,11 @@ export default {
         </header>
         <form class="join-link-form" novalidate>
           <p class="join-link-text">Füge den Einladungslink ein, den du bekommen hast.</p>
-          <input class="field" name="link" type="url" inputmode="url" placeholder="Einladungslink" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+          <div class="paste-field">
+            <input class="field" name="link" type="url" inputmode="url" placeholder="https://…/einladung/…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Einladungslink">
+            ${canPaste ? html`<button class="paste-btn" type="button" data-paste>${icon('clipboard', 'inline')} Einfügen</button>` : ''}
+          </div>
           <p class="form-error" hidden>Das ist kein Einladungslink.</p>
-          ${canPaste ? html`<button class="btn tonal block" type="button" data-paste>${icon('clipboard')} Aus Zwischenablage einfügen</button>` : ''}
           <button class="btn primary block" type="submit" disabled>Weiter</button>
         </form>
       </div>`;

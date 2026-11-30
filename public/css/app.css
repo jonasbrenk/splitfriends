@@ -297,6 +297,7 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
 /* Below the name row, across the full width (under the tile it would be squeezed by the amount on the right). */
 .group-card { flex-wrap: wrap; }
 /* Invitations by e-mail, above the groups */
+.center-link { display: block; text-align: center; margin: 8px 16px; padding: 10px; }
 .invites { display: grid; gap: 10px; margin: 0 16px 14px; }
 .invite-card { display: flex; gap: 14px; padding: 14px; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1.5px var(--accent-soft); }
 .invite-main { flex: 1; min-width: 0; display: grid; gap: 10px; }
@@ -1102,6 +1103,12 @@ html[data-dir='down']::view-transition-old(root) { animation-name: out-down; z-i
 /* Join by pasted link */
 .join-link-form { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px calc(var(--safe-b) + 24px); }
 .join-link-text { margin: 0 0 4px; color: var(--text-2); }
+.join-link-form .btn.block { width: 100%; margin: 4px 0 0; }
+.paste-field { position: relative; }
+.paste-field .field { padding-right: 116px; text-overflow: ellipsis; }
+.paste-btn { position: absolute; top: 50%; right: 8px; translate: 0 -50%; display: inline-flex; align-items: center; gap: 5px; padding: 8px 12px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: 14px; font-weight: 650; }
+.paste-btn:active { transform: scale(0.94); }
+.btn:disabled { opacity: 0.4; }
 .join-head { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 8px 16px 24px; }
 .join-head h1 { font-size: 28px; font-weight: 750; letter-spacing: -0.025em; text-align: center; }
 .join .form-error { text-align: center; }
