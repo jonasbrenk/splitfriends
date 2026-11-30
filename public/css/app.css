@@ -1,4 +1,4 @@
-/* Quitt — one stylesheet. Light/dark via prefers-color-scheme. */
+/* Splittable — one stylesheet. Light/dark via prefers-color-scheme. */
 
 :root {
   color-scheme: light dark;

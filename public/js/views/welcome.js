@@ -13,7 +13,7 @@ export default {
       <div class="screen welcome ${register ? 'is-register' : ''}">
         <div class="welcome-top">
           <img class="welcome-icon" src="/icons/icon-192.png" alt="" width="84" height="84">
-          <h1>Quitt</h1>
+          <h1>Splittable</h1>
         </div>
         <div class="segmented welcome-seg" role="tablist" style="--n:2;--i:${register ? 1 : 0}">
           <span class="segmented-thumb"></span>

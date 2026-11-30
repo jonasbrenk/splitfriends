@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "splitfriends",
+  "name": "splittable",
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
   // dist/ = public/ plus the generated service worker and version (scripts/build.mjs).
