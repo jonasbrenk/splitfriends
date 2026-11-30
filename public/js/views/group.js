@@ -71,9 +71,11 @@ function header(g, me) {
     ${me ? summary(g, me) : ''}`;
 }
 
-/** Just my balance; who pays whom is in the Salden tab. */
+/** My balance and, below, whom I owe or who owes me (as in Salden: simplified or direct, per group setting). */
 function summary(g, me) {
   const b = balances(g)[me] ?? 0;
+  const name = (id) => memberName(g, id, me);
+  const mine = groupTransfers(g).filter((t) => t.from === me || t.to === me);
   const label = b > 0 ? 'Du bekommst' : b < 0 ? 'Du schuldest' : 'Du bist ausgeglichen';
   return html`
     <div class="g-summary">
@@ -84,6 +86,15 @@ function summary(g, me) {
           : ''}
       </div>
       <a class="g-summary-more" href="/g/${g.id}/salden">${b !== 0 ? 'Ausgleichen' : 'Salden'} ${icon('chevron', 'inline')}</a>
+      ${mine.length
+        ? html`<ul class="g-summary-list">
+            ${mine.map((t) =>
+              t.from === me
+                ? html`<li>Du schuldest ${name(t.to)} <b class="neg">${formatMoney(t.amount, g.currency)}</b></li>`
+                : html`<li>${name(t.from)} schuldet dir <b class="pos">${formatMoney(t.amount, g.currency)}</b></li>`,
+            )}
+          </ul>`
+        : ''}
     </div>`;
 }
 
@@ -382,6 +393,7 @@ export const groupView = {
     } else {
       setTop(`color-mix(in srgb, ${getComputedStyle(head).getPropertyValue('--gc').trim()} 34%, var(--bg))`);
     }
+    const people = head.querySelector('.g-people');
     const topSide = () => docEl.classList.toggle('g-top', scrollY < (docEl.scrollHeight - innerHeight) / 2);
     topSide();
     const onScroll = () => {
@@ -393,6 +405,11 @@ export const groupView = {
         // The large title (name, members …) fades out over 36px before it reaches the bar's buttons.
         const t = clamp((scrollY - (title.offsetTop - barH - 36)) / 36);
         root.style.setProperty('--t', t.toFixed(3));
+        // The people chip sits lower: it fades on its own, only once it reaches the bar.
+        if (people) {
+          const top = people.getBoundingClientRect().top;
+          root.style.setProperty('--tp', clamp((barH + 24 - top) / 24).toFixed(3));
+        }
         // Transparent while the header is visible; once it is completely under the bar, the bar shows the
         // header's last strip exactly as it was, so nothing changes colour, plus the name (--q).
         const q = scrollY >= head.offsetHeight - barH - 1 ? 1 : 0;
