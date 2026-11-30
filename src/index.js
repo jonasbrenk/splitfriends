@@ -156,8 +156,19 @@ async function api(request, env, ctx, path) {
       if (r.error === 'taken') throw new HttpError(409, 'Schon vergeben');
       if (r.error) throw new HttpError(400, 'Name fehlt');
       await accounts(env).addMembership(uid, gid);
+      await accounts(env).dropInvitation(uid, { groupId: gid });
       return json(r, { headers });
     }
+  }
+
+  // ---- invitations by e-mail ----
+  if (path === '/api/invitations' && method === 'GET') {
+    return json({ invitations: await accounts(env).invitations(uid) }, { headers });
+  }
+  m = path.match(/^\/api\/invitations\/([a-z0-9]{6,32})$/);
+  if (m && method === 'DELETE') {
+    await accounts(env).dropInvitation(uid, { id: m[1] });
+    return json({ ok: true }, { headers });
   }
 
   m = path.match(/^\/api\/groups\/([a-z0-9]{6,32})(\/.*)?$/);
@@ -185,6 +196,26 @@ async function api(request, env, ctx, path) {
       const secret = await stub.invite(uid);
       if (!secret) throw new HttpError(404, 'Nicht gefunden');
       return json({ path: `/einladung/${gid}.${secret}` }, { headers });
+    }
+    if (rest === '/invite-email' && method === 'POST') {
+      const b = await body(request, 10_000);
+      const email = typeof b.email === 'string' ? b.email.trim() : '';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new HttpError(400, 'E-Mail prüfen');
+      const secret = await stub.invite(uid);
+      if (!secret) throw new HttpError(404, 'Nicht gefunden');
+      const p = await stub.preview(secret, uid);
+      // Optional: the place in the group meant for them (must still be free).
+      const slot = typeof b.memberId === 'string' ? p.members.find((x) => x.id === b.memberId && !x.claimed) : null;
+      const ok = await accounts(env).invite({
+        fromId: uid,
+        emailHash: await emailHash(env, email),
+        inv: {
+          groupId: gid, token: `${gid}.${secret}`, memberId: slot?.id ?? null, memberName: slot?.name ?? null,
+          fromName: s.user.name, groupName: p.name, emoji: p.emoji ?? null, color: p.color ?? null,
+        },
+      });
+      if (!ok) throw new HttpError(429, 'Zu viele Einladungen heute. Morgen wieder.');
+      return json({ ok: true }, { headers });
     }
     const p = rest.match(/^\/photos\/([a-f0-9]{20})$/);
     if (p && method === 'GET') {

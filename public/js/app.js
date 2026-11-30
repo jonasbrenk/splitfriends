@@ -44,8 +44,12 @@ guard((path) => {
   return null;
 });
 
+/** Red dot on "Gruppen" while invitations wait. */
+const badge = () => document.querySelector('#dock [data-tab=gruppen]')?.classList.toggle('badge', store.invitations().length > 0);
+
 onRender((path) => {
   updateDock(path, store.user(), (id) => !!store.group(id));
+  badge();
   toastNavigated(path);
   document.documentElement.classList.toggle('signed-in', !!store.user());
 });
@@ -73,6 +77,7 @@ await store.init();
 store.subscribe(() => {
   if (!store.user() && !location.pathname.startsWith('/willkommen')) navigate('/willkommen', { replace: true, dir: 'down' });
   else refresh();
+  badge();
 });
 start();
 

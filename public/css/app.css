@@ -296,6 +296,13 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
 .group-card-bal { text-align: right; font-weight: 600; }
 /* Below the name row, across the full width (under the tile it would be squeezed by the amount on the right). */
 .group-card { flex-wrap: wrap; }
+/* Invitations by e-mail, above the groups */
+.invites { display: grid; gap: 10px; margin: 0 16px 14px; }
+.invite-card { display: flex; gap: 14px; padding: 14px; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow), inset 0 0 0 1.5px var(--accent-soft); }
+.invite-main { flex: 1; min-width: 0; display: grid; gap: 10px; }
+.invite-main p { margin: 0; font-size: 15px; line-height: 1.35; color: var(--text-2); }
+.invite-main b { color: var(--text); font-weight: 650; }
+.invite-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .group-card-debts { flex-basis: 100%; margin: -4px 0 0 66px; padding: 0 0 0 10px; border-left: 2px solid var(--sep); list-style: none; display: grid; gap: 2px; font-size: 14px; color: var(--text-2); }
 .group-card-debts li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-card-debts b { font-weight: 600; }
@@ -1082,6 +1089,11 @@ html[data-dir='down']::view-transition-old(root) { animation-name: out-down; z-i
 .version { margin: 28px 0 0; text-align: center; font-size: 13px; color: var(--text-3, var(--text-2)); font-variant-numeric: tabular-nums; }
 
 .join-body { padding-bottom: calc(var(--safe-b) + 24px); }
+/* Dropdown row inside a sheet form (e.g. who the invited person is in the group) */
+.select-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 14px; border-radius: 14px; background: var(--surface-2); font-size: 16px; }
+.select-row > span { color: var(--text-2); }
+.select-row select { appearance: none; -webkit-appearance: none; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: right; text-align-last: right; padding-right: 22px; max-width: 60%; }
+.select-row .row-chevron { position: absolute; right: 12px; pointer-events: none; transform: rotate(90deg); }
 /* Invitation opened in Safari on iPhone: how to get it into the installed app. */
 .app-hint { margin: 0 16px 8px; padding: 14px 16px; border-radius: 18px; background: var(--surface); box-shadow: var(--shadow); display: grid; gap: 12px; justify-items: start; }
 .welcome .app-hint { margin: 0; }
@@ -1197,6 +1209,7 @@ input, textarea, [contenteditable] { -webkit-user-select: text; user-select: tex
 .tab.on { color: var(--accent); }
 .tab-bar { position: relative; }
 .tab { position: relative; z-index: 1; }
+.tab.badge::after { content: ''; position: absolute; top: 6px; left: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%; background: var(--neg); box-shadow: 0 0 0 2px var(--surface); }
 /* Highlight behind the active tab: glides over (outer) and squishes like a drop on the way (inner). */
 .tab-pill {
   position: absolute;

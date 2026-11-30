@@ -147,6 +147,7 @@ export default {
 
         <h3 class="section-head">Einladen</h3>
         <ul class="list card">
+          <li><button class="row accent-text" data-invite-email>${icon('userPlus')}<span class="row-main"><span class="row-title">Per E-Mail einladen</span><span class="sub">Kommt in der App als Anfrage an</span></span></button></li>
           <li><button class="row accent-text" data-share>${icon('share')}<span class="row-main row-title">Link teilen</span></button></li>
         </ul>
 
@@ -216,6 +217,51 @@ export default {
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       }
+    });
+    // Invitation by e-mail: arrives in their app (or waits until they register with that address).
+    on('[data-invite-email]', () => {
+      const free = store.group(g.id).members.filter((m) => !m.archived && !m.claimed && m.id !== me);
+      openSheet({
+        title: 'Per E-Mail einladen',
+        cancel: true,
+        focus: 'input',
+        body: html`<form class="prompt stack" novalidate>
+          <input class="field" name="email" type="email" inputmode="email" placeholder="E-Mail" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send">
+          ${free.length
+            ? html`<label class="select-row"><span>In der Gruppe</span>
+                <select name="member">
+                  <option value="">Neue Person</option>
+                  ${free.map((m) => html`<option value="${m.id}">${m.name}</option>`)}
+                </select>${icon('chevron', 'row-chevron')}</label>`
+            : ''}
+          <p class="form-error" hidden></p>
+          <button class="btn primary block" type="submit">Einladung senden</button>
+        </form>`,
+        mount(node, close) {
+          const form = node.querySelector('form');
+          const error = form.querySelector('.form-error');
+          const send = form.querySelector('[type=submit]');
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = form.elements.namedItem('email').value.trim();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+              error.textContent = 'E-Mail prüfen';
+              error.hidden = false;
+              return;
+            }
+            send.disabled = true;
+            try {
+              await store.inviteByEmail(g.id, email, form.elements.namedItem('member')?.value || null);
+              close();
+              toast('Einladung verschickt');
+            } catch (err) {
+              error.textContent = err.status ? err.message : 'Keine Verbindung';
+              error.hidden = false;
+              send.disabled = false;
+            }
+          });
+        },
+      });
     });
     on('[data-share]', async () => {
       let url;

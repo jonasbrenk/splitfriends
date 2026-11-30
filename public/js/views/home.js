@@ -2,6 +2,7 @@
 import { html } from '../ui/html.js';
 import { icon } from '../ui/icons.js';
 import { groupTile, owed, shortName } from '../ui/bits.js';
+import { toast } from '../ui/toast.js';
 import { formatMoney } from '../core/money.js';
 import { balances, transfers } from '../core/balances.js';
 import { store } from '../store.js';
@@ -61,6 +62,50 @@ function hero(groups) {
   return html`<div class="hero">${line('Du bekommst', pos, 'pos')}${line('Du schuldest', neg, 'neg')}</div>`;
 }
 
+/** Invitations by e-mail: "Jonas lädt dich in Gundi Gustavs ein", join or decline right here. */
+function invitationCards() {
+  const list = store.invitations();
+  if (!list.length) return '';
+  return html`
+    <section class="invites">
+      ${list.map(
+        (inv) => html`
+          <div class="invite-card" data-inv="${inv.id}">
+            ${groupTile({ id: inv.groupId, emoji: inv.emoji || '👋', color: inv.color || 'ocean', photo: null })}
+            <div class="invite-main">
+              <p><b>${inv.fromName}</b> lädt dich in <b>${inv.groupName}</b> ein${inv.memberName ? html` – als <b>${inv.memberName}</b>` : ''}</p>
+              <div class="invite-actions">
+                <button class="btn ghost small" data-decline>Ablehnen</button>
+                <button class="btn primary small" data-accept>Beitreten</button>
+              </div>
+            </div>
+          </div>`,
+      )}
+    </section>`;
+}
+
+function wireInvitations(root) {
+  for (const el of root.querySelectorAll('[data-inv]')) {
+    const inv = store.invitations().find((x) => x.id === el.dataset.inv);
+    if (!inv) continue;
+    el.querySelector('[data-accept]').addEventListener('click', async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        const g = await store.acceptInvitation(inv);
+        navigate(`/g/${g.id}`);
+      } catch (err) {
+        // The place meant for me was taken meanwhile (or the link changed): choose on the invitation page.
+        if (err.status) navigate(`/einladung/${inv.token}`);
+        else {
+          toast('Keine Verbindung', { error: true });
+          e.currentTarget.disabled = false;
+        }
+      }
+    });
+    el.querySelector('[data-decline]').addEventListener('click', () => store.declineInvitation(inv));
+  }
+}
+
 function card(g) {
   const b = myBalance(g);
   const active = g.members.filter((m) => !m.archived).length;
@@ -96,6 +141,7 @@ export default {
           ${store.online() ? '' : html`<span class="offline-pill">${icon('wifiOff')}Offline</span>`}
           <button class="icon-btn filled" data-add aria-label="Gruppe erstellen oder beitreten">${icon('plus')}</button>
         </header>
+        ${invitationCards()}
         ${groups.length
           ? html`
               <label class="search">
@@ -117,6 +163,7 @@ export default {
   mount(root) {
     countUp(root);
     root.querySelector('[data-add]').addEventListener('click', addMenu);
+    wireInvitations(root);
     // Filters in place (no re-render, so the keyboard stays open).
     const input = root.querySelector('.search input');
     input?.addEventListener('input', () => {

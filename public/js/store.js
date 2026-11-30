@@ -12,6 +12,7 @@ let remember = true; // false: keep nothing on the device
 let server = {}; // gid → group as last confirmed by the server
 let outbox = []; // { id, gid, kind: 'create' | 'op', ... }
 let order = []; // group ids, newest first
+let invitations = []; // invitations by e-mail to groups I am not in yet (from the server, not kept on the device)
 const views = new Map(); // gid → group with pending ops applied
 let syncing = null;
 let saving = Promise.resolve();
@@ -104,6 +105,7 @@ async function flush() {
 }
 
 async function pull() {
+  pullInvitations();
   const { groups } = await api('/groups');
   let dirty = false;
   for (const { id, version } of groups) {
@@ -123,8 +125,22 @@ async function pull() {
   if (dirty) changed();
 }
 
+/** Fetched with every sync; a change re-renders (badge, cards on the group list). */
+async function pullInvitations() {
+  try {
+    const { invitations: list } = await api('/invitations');
+    if (JSON.stringify(list) !== JSON.stringify(invitations)) {
+      invitations = list;
+      subs.forEach((fn) => fn());
+    }
+  } catch {
+    /* offline or an older server: keep what we have */
+  }
+}
+
 async function signedOut() {
   user = null;
+  invitations = [];
   server = {};
   outbox = [];
   order = [];
@@ -228,6 +244,24 @@ export const store = {
     return location.origin + (await api(`/groups/${gid}/invite`, { method: 'POST' })).path;
   },
   preview: (token) => api(`/join/${token}`),
+
+  // ---- invitations by e-mail ----
+  invitations: () => invitations,
+  /** Always "sent" when the address is valid (the server does not tell whether it has an account). */
+  inviteByEmail: (gid, email, memberId = null) =>
+    api(`/groups/${gid}/invite-email`, { method: 'POST', body: { email, ...(memberId ? { memberId } : {}) } }),
+  /** Joins as the place meant for me, or as a new member. Throws when that place was taken meanwhile. */
+  async acceptInvitation(inv) {
+    const g = await store.join(inv.token, inv.memberId ? { memberId: inv.memberId } : { name: user.name });
+    invitations = invitations.filter((x) => x.id !== inv.id);
+    changed();
+    return g;
+  },
+  async declineInvitation(inv) {
+    invitations = invitations.filter((x) => x.id !== inv.id);
+    subs.forEach((fn) => fn());
+    await api(`/invitations/${inv.id}`, { method: 'DELETE' }).catch(() => {});
+  },
   async join(token, choice) {
     const r = await api(`/join/${token}`, { method: 'POST', body: { ...choice, newId: uid() } });
     server[r.group.id] = r.group;

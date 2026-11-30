@@ -5,7 +5,8 @@ import { hashPassword, randomId, randomToken, same, sha256 } from './crypto.js';
 
 const DAY = 86_400_000;
 const SESSION_DAYS = 365;
-const LIMITS = { login: [10, 15 * 60_000], register: [20, 60 * 60_000] };
+const LIMITS = { login: [10, 15 * 60_000], register: [20, 60 * 60_000], invite: [30, DAY] };
+const MAX_PENDING = 30; // open invitations per e-mail address
 const DUMMY = { salt: '00'.repeat(16), iterations: 100_000 };
 
 export class Accounts extends DurableObject {
@@ -20,6 +21,10 @@ export class Accounts extends DurableObject {
       CREATE TABLE IF NOT EXISTS memberships (user_id TEXT NOT NULL, group_id TEXT NOT NULL, joined INTEGER NOT NULL, PRIMARY KEY (user_id, group_id));
       CREATE TABLE IF NOT EXISTS attempts (key TEXT NOT NULL, at INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS attempts_key ON attempts(key, at);
+      -- Invitations by e-mail: kept under the address's hash, so they also wait for someone who registers later.
+      CREATE TABLE IF NOT EXISTS invitations (id TEXT PRIMARY KEY, email_hash TEXT NOT NULL, group_id TEXT NOT NULL,
+        token TEXT NOT NULL, member_id TEXT, member_name TEXT, from_name TEXT NOT NULL, group_name TEXT NOT NULL,
+        emoji TEXT, color TEXT, created INTEGER NOT NULL, UNIQUE (email_hash, group_id));
     `);
     if (!this.sql.exec('PRAGMA table_info(sessions)').toArray().some((c) => c.name === 'remember')) {
       this.sql.exec('ALTER TABLE sessions ADD COLUMN remember INTEGER NOT NULL DEFAULT 1');
@@ -116,8 +121,58 @@ export class Accounts extends DurableObject {
     this.sql.exec('INSERT OR IGNORE INTO memberships VALUES (?, ?, ?)', userId, groupId, Date.now());
   }
 
+  // ---- invitations by e-mail ----
+
+  /**
+   * Records an invitation. Always "ok" for the caller, so nobody can find out which addresses have an account;
+   * false only when over the rate limit.
+   */
+  invite({ fromId, emailHash, inv }) {
+    if (!this.#allow('invite', [fromId])) return false;
+    const target = this.sql.exec('SELECT id FROM users WHERE email_hash = ?', emailHash).toArray()[0];
+    if (target?.id === fromId) return true; // oneself
+    if (target && this.sql.exec('SELECT 1 FROM memberships WHERE user_id = ? AND group_id = ?', target.id, inv.groupId).toArray().length) return true;
+    const pending = this.sql.exec('SELECT COUNT(*) AS n FROM invitations WHERE email_hash = ?', emailHash).one().n;
+    if (pending >= MAX_PENDING) return true;
+    this.sql.exec(
+      `INSERT INTO invitations (id, email_hash, group_id, token, member_id, member_name, from_name, group_name, emoji, color, created)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (email_hash, group_id) DO UPDATE SET token = excluded.token, member_id = excluded.member_id,
+         member_name = excluded.member_name, from_name = excluded.from_name, group_name = excluded.group_name,
+         emoji = excluded.emoji, color = excluded.color, created = excluded.created`,
+      randomId(), emailHash, inv.groupId, inv.token, inv.memberId, inv.memberName, inv.fromName, inv.groupName, inv.emoji, inv.color, Date.now(),
+    );
+    return true;
+  }
+
+  /** Open invitations for the user's address, newest first; ones for groups they are already in are dropped. */
+  invitations(userId) {
+    const u = this.sql.exec('SELECT email_hash FROM users WHERE id = ?', userId).toArray()[0];
+    if (!u) return [];
+    this.sql.exec(
+      'DELETE FROM invitations WHERE email_hash = ? AND group_id IN (SELECT group_id FROM memberships WHERE user_id = ?)',
+      u.email_hash, userId,
+    );
+    return this.sql
+      .exec('SELECT * FROM invitations WHERE email_hash = ? ORDER BY created DESC', u.email_hash)
+      .toArray()
+      .map((r) => ({
+        id: r.id, groupId: r.group_id, token: r.token, memberId: r.member_id, memberName: r.member_name,
+        fromName: r.from_name, groupName: r.group_name, emoji: r.emoji, color: r.color, at: r.created,
+      }));
+  }
+
+  /** Removes one invitation of the user's (declined), or all for a group (joined). */
+  dropInvitation(userId, { id = null, groupId = null }) {
+    const u = this.sql.exec('SELECT email_hash FROM users WHERE id = ?', userId).toArray()[0];
+    if (!u) return;
+    if (id) this.sql.exec('DELETE FROM invitations WHERE email_hash = ? AND id = ?', u.email_hash, id);
+    if (groupId) this.sql.exec('DELETE FROM invitations WHERE email_hash = ? AND group_id = ?', u.email_hash, groupId);
+  }
+
   removeGroup(groupId) {
     this.sql.exec('DELETE FROM memberships WHERE group_id = ?', groupId);
+    this.sql.exec('DELETE FROM invitations WHERE group_id = ?', groupId);
   }
 
   groups(userId) {
