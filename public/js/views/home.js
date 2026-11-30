@@ -7,6 +7,28 @@ import { balances, transfers } from '../core/balances.js';
 import { store } from '../store.js';
 import { countUp } from '../ui/motion.js';
 import { illustration } from '../ui/illustrations.js';
+import { openSheet } from '../ui/sheet.js';
+import { navigate } from '../router.js';
+
+/** "+": a new group, or joining one by its link (in the installed app, links open in Safari instead). */
+function addMenu() {
+  let to = null;
+  openSheet({
+    title: 'Gruppe',
+    body: html`<ul class="list pick">
+      <li><button class="row" data-to="/neu"><span class="av add">${icon('plus')}</span><span class="row-main"><span class="row-title">Neue Gruppe</span><span class="sub">Für eine Reise, die WG, einen Abend</span></span>${icon('chevron', 'row-chevron')}</button></li>
+      <li><button class="row" data-to="/beitreten"><span class="av add">${icon('link')}</span><span class="row-main"><span class="row-title">Gruppe beitreten</span><span class="sub">Mit einem Einladungslink</span></span>${icon('chevron', 'row-chevron')}</button></li>
+    </ul>`,
+    mount(node, close) {
+      node.querySelectorAll('[data-to]').forEach((b) =>
+        b.addEventListener('click', () => {
+          to = b.dataset.to;
+          close();
+        }),
+      );
+    },
+  }).then(() => to && navigate(to));
+}
 
 let query = ''; // kept across live re-renders
 
@@ -72,7 +94,7 @@ export default {
         <header class="bar bar-home">
           <h1 class="large-title">Gruppen</h1>
           ${store.online() ? '' : html`<span class="offline-pill">${icon('wifiOff')}Offline</span>`}
-          <a class="icon-btn filled" href="/neu" aria-label="Neue Gruppe">${icon('plus')}</a>
+          <button class="icon-btn filled" data-add aria-label="Gruppe erstellen oder beitreten">${icon('plus')}</button>
         </header>
         ${groups.length
           ? html`
@@ -88,11 +110,13 @@ export default {
               ${illustration('groups')}
               <p>Noch keine Gruppen</p>
               <a class="btn primary" href="/neu">Gruppe erstellen</a>
+              <a class="link" href="/beitreten">Mit Einladungslink beitreten</a>
             </div>`}
       </div>`;
   },
   mount(root) {
     countUp(root);
+    root.querySelector('[data-add]').addEventListener('click', addMenu);
     // Filters in place (no re-render, so the keyboard stays open).
     const input = root.querySelector('.search input');
     input?.addEventListener('input', () => {

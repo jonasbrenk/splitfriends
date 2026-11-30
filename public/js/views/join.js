@@ -4,6 +4,7 @@ import { icon } from '../ui/icons.js';
 import { avatar, groupTile } from '../ui/bits.js';
 import { store } from '../store.js';
 import { navigate } from '../router.js';
+import { appHint, wireAppHint } from '../ui/app-hint.js';
 
 export default {
   kind: 'sheet',
@@ -39,12 +40,14 @@ async function load(root, { params }) {
         ${groupTile(p, 'xl')}
         <h1>${p.name}</h1>
       </div>
+      ${appHint(location.origin + location.pathname)}
       <h3 class="section-head">Wer bist du?</h3>
       <ul class="list card">
         ${free.map((m) => html`<li><button class="row" data-member="${m.id}">${avatar(m)}<span class="row-main row-title">${m.name}</span>${icon('chevron', 'row-chevron')}</button></li>`)}
         <li><button class="row accent-text" data-new><span class="av add">${icon('plus')}</span><span class="row-main row-title">Ich bin neu dabei</span></button></li>
       </ul>
       <p class="form-error" hidden></p>`;
+    wireAppHint(body);
     const error = body.querySelector('.form-error');
     const join = async (choice) => {
       try {

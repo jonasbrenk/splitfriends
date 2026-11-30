@@ -4,6 +4,7 @@ import { html } from '../ui/html.js';
 import { icon } from '../ui/icons.js';
 import { store } from '../store.js';
 import { navigate } from '../router.js';
+import { appHint, wireAppHint } from '../ui/app-hint.js';
 
 export default {
   kind: 'sheet',
@@ -15,6 +16,7 @@ export default {
           <img class="welcome-icon" src="/icons/icon-192.png" alt="" width="84" height="84">
           <h1>Splittable</h1>
         </div>
+        ${(query.get('weiter') ?? '').startsWith('/einladung/') ? appHint(location.origin + query.get('weiter')) : ''}
         <div class="segmented welcome-seg" role="tablist" style="--n:2;--i:${register ? 1 : 0}">
           <span class="segmented-thumb"></span>
           <button type="button" role="tab" aria-selected="${register ? 'false' : 'true'}" data-mode="login">Anmelden</button>
@@ -32,6 +34,7 @@ export default {
   },
   mount(root, { query }) {
     const screen = root.querySelector('.welcome');
+    wireAppHint(root);
     const seg = root.querySelector('.welcome-seg');
     const form = root.querySelector('form');
     const error = root.querySelector('.form-error');

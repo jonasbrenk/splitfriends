@@ -17,6 +17,7 @@ import { toastNavigated } from './ui/toast.js';
 import { installBanner } from './ui/install.js'; // also catches the browser's install prompt from the start
 import settings from './views/settings.js';
 import newGroup from './views/new-group.js';
+import joinLink from './views/join-link.js';
 
 route('/', home);
 route('/willkommen', welcome);
@@ -24,6 +25,7 @@ route('/profil', profile);
 route('/aktivitaet', allActivity);
 route('/einladung/:token', join);
 route('/neu', newGroup);
+route('/beitreten', joinLink);
 route('/g/:id', groupView);
 route('/g/:id/salden', balancesView);
 route('/g/:id/statistik', statsView);

@@ -68,3 +68,13 @@ test('pairwise debts net per pair and agree with balances', async () => {
   const b = balances(g);
   for (const id of ['a', 'b', 'c']) assert.equal(net[id] ?? 0, b[id]);
 });
+
+test('inviteToken finds the token in links, messages and on its own', async () => {
+  const { inviteToken } = await import('../public/js/core/invite.js');
+  const t = 'abc123def456.Xy_9-abcdefghijkl';
+  assert.equal(inviteToken(`https://splittable.example.workers.dev/einladung/${t}`), t);
+  assert.equal(inviteToken(`Komm in unsere Gruppe: https://old.example.dev/einladung/${t} 🙂`), t);
+  assert.equal(inviteToken(`  ${t}\n`), t);
+  assert.equal(inviteToken('https://example.com/g/abc123'), null);
+  assert.equal(inviteToken(''), null);
+});
