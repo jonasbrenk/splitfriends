@@ -294,7 +294,9 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
 .group-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .group-card-name { font-weight: 600; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-card-bal { text-align: right; font-weight: 600; }
-.group-card-debts { margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 1px; font-size: 13px; color: var(--text-2); }
+/* Below the name row, across the full width (under the tile it would be squeezed by the amount on the right). */
+.group-card { flex-wrap: wrap; }
+.group-card-debts { flex-basis: 100%; margin: -4px 0 0 66px; padding: 0 0 0 10px; border-left: 2px solid var(--sep); list-style: none; display: grid; gap: 2px; font-size: 14px; color: var(--text-2); }
 .group-card-debts li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-card-debts b { font-weight: 600; }
 
@@ -1306,9 +1308,10 @@ html:not(.signed-in) #install-banner { padding-right: 12px; }
   inset: 0;
   z-index: 1;
   filter: blur(4px);
-  /* cosine ease over a long range: no point where the blur visibly starts or ends */
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1.000) calc((var(--safe-t) + 130px) * 0.000), rgba(0, 0, 0, 0.983) calc((var(--safe-t) + 130px) * 0.083), rgba(0, 0, 0, 0.933) calc((var(--safe-t) + 130px) * 0.167), rgba(0, 0, 0, 0.854) calc((var(--safe-t) + 130px) * 0.250), rgba(0, 0, 0, 0.750) calc((var(--safe-t) + 130px) * 0.333), rgba(0, 0, 0, 0.629) calc((var(--safe-t) + 130px) * 0.417), rgba(0, 0, 0, 0.500) calc((var(--safe-t) + 130px) * 0.500), rgba(0, 0, 0, 0.371) calc((var(--safe-t) + 130px) * 0.583), rgba(0, 0, 0, 0.250) calc((var(--safe-t) + 130px) * 0.667), rgba(0, 0, 0, 0.146) calc((var(--safe-t) + 130px) * 0.750), rgba(0, 0, 0, 0.067) calc((var(--safe-t) + 130px) * 0.833), rgba(0, 0, 0, 0.017) calc((var(--safe-t) + 130px) * 0.917), rgba(0, 0, 0, 0.000) calc((var(--safe-t) + 130px) * 1.000));
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1.000) calc((var(--safe-t) + 130px) * 0.000), rgba(0, 0, 0, 0.983) calc((var(--safe-t) + 130px) * 0.083), rgba(0, 0, 0, 0.933) calc((var(--safe-t) + 130px) * 0.167), rgba(0, 0, 0, 0.854) calc((var(--safe-t) + 130px) * 0.250), rgba(0, 0, 0, 0.750) calc((var(--safe-t) + 130px) * 0.333), rgba(0, 0, 0, 0.629) calc((var(--safe-t) + 130px) * 0.417), rgba(0, 0, 0, 0.500) calc((var(--safe-t) + 130px) * 0.500), rgba(0, 0, 0, 0.371) calc((var(--safe-t) + 130px) * 0.583), rgba(0, 0, 0, 0.250) calc((var(--safe-t) + 130px) * 0.667), rgba(0, 0, 0, 0.146) calc((var(--safe-t) + 130px) * 0.750), rgba(0, 0, 0, 0.067) calc((var(--safe-t) + 130px) * 0.833), rgba(0, 0, 0, 0.017) calc((var(--safe-t) + 130px) * 0.917), rgba(0, 0, 0, 0.000) calc((var(--safe-t) + 130px) * 1.000));
+  /* (1 − y)^5 over the whole image: strong only at the very top, then a long, ever thinner tail down to the bottom
+     edge, so it neither reaches far into the picture nor ends at a visible line */
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1.000) 0%, rgba(0, 0, 0, 0.859) 3%, rgba(0, 0, 0, 0.734) 6%, rgba(0, 0, 0, 0.590) 10%, rgba(0, 0, 0, 0.470) 14%, rgba(0, 0, 0, 0.349) 19%, rgba(0, 0, 0, 0.237) 25%, rgba(0, 0, 0, 0.145) 32%, rgba(0, 0, 0, 0.078) 40%, rgba(0, 0, 0, 0.031) 50%, rgba(0, 0, 0, 0.008) 62%, rgba(0, 0, 0, 0.001) 75%, rgba(0, 0, 0, 0.000) 100%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1.000) 0%, rgba(0, 0, 0, 0.859) 3%, rgba(0, 0, 0, 0.734) 6%, rgba(0, 0, 0, 0.590) 10%, rgba(0, 0, 0, 0.470) 14%, rgba(0, 0, 0, 0.349) 19%, rgba(0, 0, 0, 0.237) 25%, rgba(0, 0, 0, 0.145) 32%, rgba(0, 0, 0, 0.078) 40%, rgba(0, 0, 0, 0.031) 50%, rgba(0, 0, 0, 0.008) 62%, rgba(0, 0, 0, 0.001) 75%, rgba(0, 0, 0, 0.000) 100%);
 }
 .g-head.has-photo > .g-cover::before {
   content: '';

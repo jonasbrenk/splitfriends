@@ -56,11 +56,10 @@ function card(g) {
       ${groupTile(g)}
       <span class="group-card-main">
         <span class="group-card-name">${g.name}</span>
-        ${lines.length
-          ? html`<ul class="group-card-debts">${lines}</ul>`
-          : html`<span class="sub">${active === 1 ? '1 Person' : `${active} Personen`}</span>`}
+        <span class="sub">${active === 1 ? '1 Person' : `${active} Personen`}</span>
       </span>
       <span class="group-card-bal row-end">${owed(b, g.currency)}</span>
+      ${lines.length ? html`<ul class="group-card-debts">${lines}</ul>` : ''}
     </a>`;
 }
 
