@@ -135,7 +135,7 @@ export default {
   render() {
     const groups = store.groups();
     return html`
-      <div class="screen home tab-root">
+      <div class="screen home tab-root" data-refresh>
         <header class="bar bar-home">
           <h1 class="large-title">Gruppen</h1>
           ${store.online() ? '' : html`<span class="offline-pill">${icon('wifiOff')}Offline</span>`}

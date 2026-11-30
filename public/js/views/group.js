@@ -307,7 +307,7 @@ export const groupView = {
     if (!g) return notFound;
     const me = store.me(g.id);
     return html`
-      <div class="screen group">
+      <div class="screen group" data-refresh>
         ${header(g, me)}
         <div class="g-body">${expensesList(g, me)}</div>
       </div>`;

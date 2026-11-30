@@ -108,7 +108,7 @@ export const allActivity = {
     const entries = store.groups().flatMap((g) => g.log.map((l) => ({ g, l })));
     const latest = collapse(entries.sort((a, b) => b.l.at.localeCompare(a.l.at))).slice(0, 150);
     return html`
-      <div class="screen tab-root">
+      <div class="screen tab-root" data-refresh>
         <header class="bar bar-home">
           <h1 class="large-title">Aktivität</h1>
         </header>
