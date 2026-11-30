@@ -266,5 +266,10 @@ export const store = {
     queue(gid, { id: uid(), type: 'payment.add', input: { id, from, to, amount, date } });
     return { id };
   },
+  /** entries: [{ kind: 'expense', input } | { kind: 'payment', input: { from, to, amount, date } }] (group currency). */
+  importEntries(gid, entries, source) {
+    const withIds = entries.map((x) => ({ kind: x.kind, input: { ...x.input, id: uid() } }));
+    queue(gid, { id: uid(), type: 'import', source, entries: withIds });
+  },
   setDeleted: (gid, expenseId, deleted) => queue(gid, { id: uid(), type: 'expense.delete', expenseId, deleted }),
 };

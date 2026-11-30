@@ -12,6 +12,7 @@ import { toast } from '../ui/toast.js';
 import { getRate } from '../core/rates.js';
 import { notFound } from './group.js';
 import { navigate } from '../router.js';
+import { groupCsv } from '../core/csv.js';
 
 export function swatches(selected) {
   return html`<div class="swatches" role="radiogroup" aria-label="Farbe">
@@ -141,6 +142,7 @@ export default {
         <ul class="list card">
           <li><a class="row" href="/g/${g.id}/statistik">${icon('chart')}<span class="row-main row-title">Statistik</span>${icon('chevron', 'row-chevron')}</a></li>
           <li><a class="row" href="/g/${g.id}/verlauf">${icon('clock')}<span class="row-main row-title">Verlauf</span>${icon('chevron', 'row-chevron')}</a></li>
+          <li><button class="row" data-export>${icon('download')}<span class="row-main row-title">Als CSV exportieren</span></button></li>
         </ul>
 
         <h3 class="section-head">Einladen</h3>
@@ -202,6 +204,18 @@ export default {
       }
       navigate('/', { replace: true, dir: 'back' });
       toast('Gruppe gelöscht');
+    });
+    on('[data-export]', async () => {
+      // Same layout as a Splitwise export: opens in any spreadsheet and can be imported here again.
+      const name = `${g.name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || 'Gruppe'} ${new Date().toLocaleDateString('sv-SE')}.csv`;
+      const file = new File([groupCsv(store.group(g.id))], name, { type: 'text/csv' });
+      if (navigator.canShare?.({ files: [file] })) {
+        navigator.share({ files: [file] }).catch(() => {});
+      } else {
+        const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: name });
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
     });
     on('[data-share]', async () => {
       let url;

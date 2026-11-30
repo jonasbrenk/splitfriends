@@ -4,7 +4,10 @@ import { icon } from '../ui/icons.js';
 import { avatar, groupTile } from '../ui/bits.js';
 import { store } from '../store.js';
 import { navigate } from '../router.js';
-import { pickEmoji, pickCurrency } from '../ui/pickers.js';
+import { pickEmoji, pickCurrency, pickMember } from '../ui/pickers.js';
+import { readSplitwise, toEntries } from '../core/csv.js';
+import { getRate } from '../core/rates.js';
+import { toast } from '../ui/toast.js';
 import { pickPhoto } from '../ui/photo.js';
 import { swatches } from './settings.js';
 
@@ -32,6 +35,7 @@ export default {
       photo: null,
       currency: 'EUR',
       others: [],
+      imported: null, // { rows, members (names), meName } from a Splitwise CSV
     };
     const form = root.querySelector('.form');
     const save = root.querySelector('[data-save]');
@@ -46,6 +50,9 @@ export default {
         <input class="title-input center" data-name placeholder="Name der Gruppe" value="${d.name}" autocomplete="off" enterkeyhint="next">
         ${swatches(d.color)}
         <ul class="list card">
+          ${d.imported
+            ? html`<li class="row">${icon('fileIn')}<span class="row-main"><span class="row-title">Aus Splitwise</span><span class="sub">${d.imported.rows.length} Einträge werden übernommen</span></span><button class="icon-btn small" data-import-remove aria-label="Import entfernen">${icon('close')}</button></li>`
+            : html`<li><button class="row" data-import>${icon('fileIn')}<span class="row-main"><span class="row-title">Aus Splitwise importieren</span><span class="sub">CSV-Export einer Gruppe</span></span>${icon('chevron', 'row-chevron')}</button></li>`}
           <li><button class="row" data-currency><span class="row-main row-title">Währung</span><span class="row-end sub">${d.currency}</span>${icon('chevron', 'row-chevron')}</button></li>
         </ul>
         <h3 class="section-head">Personen</h3>
@@ -101,6 +108,11 @@ export default {
           render();
         }
       });
+      q('[data-import]')?.addEventListener('click', importCsv);
+      q('[data-import-remove]')?.addEventListener('click', () => {
+        d.imported = null;
+        render();
+      });
       q('[data-currency]').addEventListener('click', async () => {
         const c = await pickCurrency(d.currency, d.currency);
         if (c) {
@@ -110,10 +122,62 @@ export default {
       });
     };
 
-    save.addEventListener('click', () => {
+    // Splitwise CSV: people and currency come from the file; the entries are added once the group exists.
+    async function importCsv() {
+      const file = await new Promise((resolve) => {
+        const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.csv,text/csv,text/comma-separated-values' });
+        input.addEventListener('change', () => resolve(input.files?.[0] ?? null));
+        input.click();
+      });
+      if (!file) return;
+      let data;
+      try {
+        data = readSplitwise(await file.text());
+      } catch (err) {
+        return toast(err.message || 'Datei nicht lesbar', { error: true });
+      }
+      const me = await pickMember(data.members.map((n) => ({ id: n, name: n })), null, 'Wer bist du davon?');
+      if (!me) return;
+      d.imported = { ...data, meName: me };
+      d.others = data.members.filter((n) => n !== me);
+      d.currency = data.currency;
+      render();
+    }
+
+    async function addImported(g) {
+      const im = d.imported;
+      // Names from the file → the new group's members (me first, the others by name).
+      const ids = { [im.meName]: g.members[0].id };
+      for (const m of g.members.slice(1)) if (!(m.name in ids)) ids[m.name] = m.id;
+      const { entries, skipped } = toEntries(im.rows, ids);
+      const out = [];
+      for (const e of entries) {
+        if (e.kind === 'expense') {
+          if (e.input.currency !== g.currency) e.input.rate = await getRate(e.input.currency, g.currency, e.input.date);
+          out.push(e);
+        } else {
+          const rate = e.currency === g.currency ? 1 : await getRate(e.currency, g.currency, e.date);
+          out.push({ kind: 'payment', input: { from: e.from, to: e.to, amount: Math.round(e.amount * rate), date: e.date } });
+        }
+      }
+      store.importEntries(g.id, out, 'Splitwise');
+      return `${entries.length} Einträge importiert${skipped ? `, ${skipped} ohne Wirkung übersprungen` : ''}`;
+    }
+
+    save.addEventListener('click', async () => {
       if (!valid()) return;
       const pending = form.querySelector('[data-other]').value.trim();
       if (pending) d.others.push(pending);
+      if (d.imported) {
+        // Everyone in the file must be in the group, even if removed from the list meanwhile.
+        for (const n of d.imported.members) if (n !== d.imported.meName && !d.others.includes(n)) d.others.push(n);
+        // Rates for other currencies are needed before anything is created.
+        const foreign = [...new Set(d.imported.rows.filter((r) => r.currency !== d.currency).map((r) => `${r.currency}|${r.date}`))];
+        save.disabled = true;
+        const rates = await Promise.all(foreign.map((k) => getRate(k.split('|')[0], d.currency, k.split('|')[1]).catch(() => null)));
+        save.disabled = false;
+        if (rates.some((r) => !r)) return toast('Kurse nicht verfügbar – Verbindung prüfen', { error: true });
+      }
       const g = store.createGroup({
         name: d.name.trim(),
         emoji: d.emoji,
@@ -122,7 +186,9 @@ export default {
         currency: d.currency,
         others: d.others,
       });
+      const done = d.imported && (await addImported(g));
       navigate(`/g/${g.id}`, { replace: true, dir: 'down' });
+      if (done) toast(done);
     });
 
     render();

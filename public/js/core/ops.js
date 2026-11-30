@@ -101,8 +101,17 @@ function convert(g, currency, rates) {
   });
 }
 
-function log(g, op, actor, action, expenseId) {
-  g.log.push({ id: op.id, at: op.at, by: actor, action, expenseId });
+function log(g, op, actor, action, expenseId, extra) {
+  g.log.push({ id: op.id, at: op.at, by: actor, action, expenseId, ...extra });
+}
+
+function paymentInput(g, i) {
+  need(ID.test(i.id) && !g.expenses.some((e) => e.id === i.id), 'id');
+  need(i.from !== i.to, 'same person');
+  member(g, i.from);
+  member(g, i.to);
+  need(DATE.test(i.date), 'date');
+  return buildPayment({ id: i.id, from: i.from, to: i.to, amount: cents(i.amount), currency: g.currency, date: i.date }, g.currency);
 }
 
 /**
@@ -160,15 +169,26 @@ export function apply(g, op, actor) {
       return;
     }
     case 'payment.add': {
-      const i = op.input ?? {};
-      need(ID.test(i.id) && !g.expenses.some((e) => e.id === i.id), 'id');
-      need(i.from !== i.to, 'same person');
-      member(g, i.from);
-      member(g, i.to);
-      need(DATE.test(i.date), 'date');
-      const e = buildPayment({ id: i.id, from: i.from, to: i.to, amount: cents(i.amount), currency: g.currency, date: i.date }, g.currency);
+      const e = paymentInput(g, op.input ?? {});
       g.expenses.push({ ...e, createdAt: op.at, createdBy: actor });
       log(g, op, actor, 'add', e.id);
+      return;
+    }
+    case 'import': {
+      // Entries from another app (e.g. a Splitwise CSV), all or none; marked with where they came from.
+      const source = text(op.source, 40);
+      need(Array.isArray(op.entries) && op.entries.length > 0 && op.entries.length <= 2000, 'entries');
+      for (const x of op.entries) {
+        let e;
+        if (x?.kind === 'expense') {
+          const input = expenseInput(g, x.input);
+          need(!g.expenses.some((y) => y.id === input.id), 'id');
+          e = buildExpense(input, g.currency);
+        } else if (x?.kind === 'payment') e = paymentInput(g, x.input ?? {});
+        else fail('entry');
+        g.expenses.push({ ...e, createdAt: op.at, createdBy: actor, imported: source });
+        log(g, op, actor, 'import', e.id, { source });
+      }
       return;
     }
     case 'expense.delete': {

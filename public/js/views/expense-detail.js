@@ -13,6 +13,7 @@ import { openPhoto } from '../ui/viewer.js';
 import { notFound } from './group.js';
 
 const ACTION = { add: 'Hinzugefügt', edit: 'Bearbeitet', delete: 'Gelöscht', restore: 'Wiederhergestellt' };
+const logTitle = (l, name) => (l.action === 'import' ? `Aus ${l.source || 'einer Datei'} importiert` : `${ACTION[l.action]} von ${name(l.by)}`);
 
 export default {
   live: true,
@@ -85,7 +86,7 @@ export default {
             (l) => html`
               <li class="row">
                 <span class="row-main">
-                  <span class="row-title">${ACTION[l.action]} von ${name(l.by)}</span>
+                  <span class="row-title">${logTitle(l, name)}</span>
                   <span class="sub">${timeLabel(l.at)}</span>
                 </span>
               </li>`,

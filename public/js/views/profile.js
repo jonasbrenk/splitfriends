@@ -68,7 +68,7 @@ export default {
           ${isInstalled() ? '' : html`<li><button class="row" data-install>${icon('plus')}<span class="row-main row-title">Als App installieren</span>${icon('chevron', 'row-chevron')}</button></li>`}
           <li><button class="row" data-update>${icon('refresh')}<span class="row-main row-title">Nach Updates suchen</span></button></li>
         </ul>
-        <p class="version">Splitfriends ${VERSION}</p>
+        <p class="version">Quitt ${VERSION}</p>
       </div>`;
   },
   mount(root) {

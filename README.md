@@ -1,4 +1,4 @@
-# splitfriends
+# Quitt
 
 Ausgaben unter Freunden teilen. PWA (iOS-optimiert), Cloudflare Worker + Durable Objects (SQLite), kein Build-Framework.
 

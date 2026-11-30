@@ -10,6 +10,26 @@ import { illustration } from '../ui/illustrations.js';
 
 const VERB = { add: 'hinzugefügt', edit: 'bearbeitet', delete: 'gelöscht', restore: 'wiederhergestellt' };
 
+/** An import logs every entry under one op id: shown as one line with a count. */
+function collapse(entries) {
+  const seen = new Map();
+  const out = [];
+  for (const it of entries) {
+    if (it.l.action !== 'import') {
+      out.push(it);
+      continue;
+    }
+    const key = `${it.g.id}:${it.l.id}`;
+    if (seen.has(key)) seen.get(key).count++;
+    else {
+      const first = { ...it, count: 1 };
+      seen.set(key, first);
+      out.push(first);
+    }
+  }
+  return out;
+}
+
 /** Log entries `{ g, l }` grouped by day; with `withGroup` each line also names its group. */
 function days(entries, withGroup) {
   const sorted = [...entries].sort((a, b) => b.l.at.localeCompare(a.l.at));
@@ -19,7 +39,20 @@ function days(entries, withGroup) {
     if (out.at(-1)?.day !== day) out.push({ day, items: [] });
     out.at(-1).items.push(it);
   }
-  const line = ({ g, l }) => {
+  const line = ({ g, l, count }) => {
+    if (l.action === 'import') {
+      const me = store.me(g.id);
+      return html`
+        <li>
+          <a class="row log-row" href="/g/${g.id}">
+            ${avatar(store.member(g, l.by), 'sm')}
+            <span class="row-main">
+              <span class="log-text"><b>${memberName(g, l.by, me)}</b> ${l.by === me ? 'hast' : 'hat'} ${count} ${count === 1 ? 'Eintrag' : 'Einträge'} aus ${l.source || 'einer Datei'} importiert</span>
+              <span class="sub">${withGroup ? html`${g.name} · ` : ''}${new Date(l.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</span>
+            </span>
+          </a>
+        </li>`;
+    }
     const e = store.expense(g, l.expenseId);
     if (!e) return '';
     const me = store.me(g.id);
@@ -63,7 +96,7 @@ export default {
           <h2 class="bar-title">Verlauf</h2>
           <span class="icon-btn ghost"></span>
         </header>
-        ${days(g.log.map((l) => ({ g, l })), false)}
+        ${days(collapse(g.log.map((l) => ({ g, l }))), false)}
       </div>`;
   },
 };
@@ -73,7 +106,7 @@ export const allActivity = {
   live: true,
   render() {
     const entries = store.groups().flatMap((g) => g.log.map((l) => ({ g, l })));
-    const latest = entries.sort((a, b) => b.l.at.localeCompare(a.l.at)).slice(0, 150);
+    const latest = collapse(entries.sort((a, b) => b.l.at.localeCompare(a.l.at))).slice(0, 150);
     return html`
       <div class="screen tab-root">
         <header class="bar bar-home">
