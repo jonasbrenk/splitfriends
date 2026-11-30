@@ -63,3 +63,13 @@ test('group currency change converts every entry at its own rate, originals kept
   assert.equal(b.aaaaaa + b.bbbbbb, 0);
   assert.equal(b.aaaaaa, 2500 - 1250 - 2000 - 500); // paid taxi, own share, own board share, received payment
 });
+
+test('payment in another currency counts at its rate', () => {
+  const g = newGroup({ id: 'grouppayfx01', name: 'T', emoji: 'x', color: 'ocean', currency: 'PEN', members: [{ id: 'memberaaaaaa', name: 'A' }, { id: 'memberbbbbbb', name: 'B' }], at: 't' });
+  apply(g, { id: 'oppayfx00001', at: 't', type: 'payment.add', input: { id: 'payfx0000001', from: 'memberaaaaaa', to: 'memberbbbbbb', amount: 1000, date: '2026-11-30', currency: 'EUR', rate: 4 } }, 'memberaaaaaa');
+  const p = g.expenses[0];
+  assert.equal(p.currency, 'EUR');
+  assert.equal(p.amount, 1000);
+  assert.equal(balances(g).memberaaaaaa, 4000);
+  assert.throws(() => apply(g, { id: 'oppayfx00002', at: 't', type: 'payment.add', input: { id: 'payfx0000002', from: 'memberaaaaaa', to: 'memberbbbbbb', amount: 1000, date: '2026-11-30', currency: 'EUR' } }, 'memberaaaaaa'));
+});

@@ -1,7 +1,7 @@
 // Add / edit an expense. Full-screen sheet.
 import { html } from '../ui/html.js';
 import { icon } from '../ui/icons.js';
-import { avatar, catTile, dayLabel, shortDate } from '../ui/bits.js';
+import { avatar, catTile, dayLabel, shortDate, shortName } from '../ui/bits.js';
 import { formatMoney, formatAmount, parseAmount, currencySymbol } from '../core/money.js';
 import { checkSplit, splitShares } from '../core/split.js';
 import { suggestCategory, category } from '../core/categories.js';
@@ -52,7 +52,7 @@ function splitLabel(g, d) {
   const ids = Object.keys(d.values.equal).filter((id) => d.values.equal[id] > 0);
   const active = g.members.filter((m) => !m.archived);
   if (ids.length === active.length) return 'gleich auf alle';
-  if (ids.length === 1) return `nur auf ${ids[0] === store.me(g.id) ? 'dich' : store.member(g, ids[0]).name}`;
+  if (ids.length === 1) return `nur auf ${ids[0] === store.me(g.id) ? 'dich' : shortName(g, ids[0])}`;
   return `gleich auf ${ids.length}`;
 }
 
@@ -75,7 +75,7 @@ function splitSheet(g, d, onChange) {
   const members = g.members.filter((m) => !m.archived || Object.keys(d.values[d.mode]).includes(m.id));
   const amount = parseAmount(d.amountText) ?? 0;
   const cur = d.currency;
-  const nm = (m) => (m.id === me ? 'Du' : m.name);
+  const nm = (m) => (m.id === me ? 'Du' : shortName(g, m.id));
 
   const rowsFor = (mode) => {
     const v = d.values[mode];
@@ -229,7 +229,7 @@ export default {
     };
 
     const renderForm = () => {
-      const payer = d.paidBy === me ? 'dir' : store.member(g, d.paidBy).name;
+      const payer = d.paidBy === me ? 'dir' : shortName(g, d.paidBy);
       form.innerHTML = html`
         <div class="amount-hero">
           <button class="cur-chip" data-cur>${d.currency}</button>

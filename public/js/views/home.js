@@ -1,9 +1,9 @@
 // Start: totals across groups and the group list.
 import { html } from '../ui/html.js';
 import { icon } from '../ui/icons.js';
-import { groupTile, owed } from '../ui/bits.js';
+import { groupTile, owed, shortName } from '../ui/bits.js';
 import { formatMoney } from '../core/money.js';
-import { balances } from '../core/balances.js';
+import { balances, transfers } from '../core/balances.js';
 import { store } from '../store.js';
 import { countUp } from '../ui/motion.js';
 import { illustration } from '../ui/illustrations.js';
@@ -42,12 +42,23 @@ function hero(groups) {
 function card(g) {
   const b = myBalance(g);
   const active = g.members.filter((m) => !m.archived).length;
+  // Whom I owe / who owes me, as on the group page (at most three lines).
+  const me = store.me(g.id);
+  const mine = me ? transfers(g).filter((t) => t.from === me || t.to === me) : [];
+  const lines = mine.slice(0, 3).map((t) =>
+    t.from === me
+      ? html`<li>Du schuldest ${shortName(g, t.to)} <b class="neg">${formatMoney(t.amount, g.currency)}</b></li>`
+      : html`<li>${shortName(g, t.from)} schuldet dir <b class="pos">${formatMoney(t.amount, g.currency)}</b></li>`,
+  );
+  if (mine.length > 3) lines.push(html`<li>und ${mine.length - 3} weitere</li>`);
   return html`
     <a class="group-card pressable" href="/g/${g.id}" data-name="${g.name}" ${matches(g) ? '' : 'hidden'}>
       ${groupTile(g)}
       <span class="group-card-main">
         <span class="group-card-name">${g.name}</span>
-        <span class="sub">${active === 1 ? '1 Person' : `${active} Personen`}</span>
+        ${lines.length
+          ? html`<ul class="group-card-debts">${lines}</ul>`
+          : html`<span class="sub">${active === 1 ? '1 Person' : `${active} Personen`}</span>`}
       </span>
       <span class="group-card-bal row-end">${owed(b, g.currency)}</span>
     </a>`;
@@ -71,7 +82,7 @@ export default {
                 <input type="search" placeholder="Suchen" value="${query}" enterkeyhint="search" autocomplete="off" aria-label="Gruppen durchsuchen">
                 <button type="button" class="search-clear" aria-label="Suche leeren">${icon('close')}</button>
               </label>
-              <div class="hero-wrap" ${query ? 'hidden' : ''}>${hero(groups)}</div>
+              <div class="hero-wrap" ${query ? 'hidden' : ''}>${groups.length > 1 ? hero(groups) : ''}</div>
               <div class="group-list">${groups.map(card)}</div>
               <p class="empty small no-hits" ${groups.some(matches) ? 'hidden' : ''}>Keine Gruppe gefunden</p>`
           : html`<div class="empty">

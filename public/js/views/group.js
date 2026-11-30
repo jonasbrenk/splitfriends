@@ -195,7 +195,7 @@ function balancesContent(g, me) {
         return html`
           <li class="bar-row t-${tone} ${m.id === me ? 'me' : ''}">
             ${avatar(m, 'sm')}
-            <span class="bar-name">${m.id === me ? 'Du' : m.name}</span>
+            <span class="bar-name">${memberName(g, m.id, me)}</span>
             <span class="bar-amt">${v ? html`<span class="bar-label">${owedLabel(v, m.id === me)}</span> ${formatMoney(Math.abs(v), g.currency)}` : html`<span class="bar-label">ausgeglichen</span>`}</span>
             <span class="bar-track"><span class="bar-fill" style="--w:${w}%"></span></span>
           </li>`;
@@ -274,7 +274,7 @@ function statsContent(g, me) {
               <li class="pp-row">
                 ${avatar(m, 'sm')}
                 <span class="pp-main">
-                  <span class="pp-name">${m.id === me ? 'Du' : m.name}</span>
+                  <span class="pp-name">${memberName(g, m.id, me)}</span>
                   <span class="pp-bars">
                     <span class="meter thin"><span class="meter-fill accent" style="--w:${((s.paid[m.id] ?? 0) / maxP) * 100}%"></span></span>
                     <span class="meter thin"><span class="meter-fill muted" style="--w:${((s.consumed[m.id] ?? 0) / maxP) * 100}%"></span></span>

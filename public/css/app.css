@@ -294,6 +294,9 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
 .group-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .group-card-name { font-weight: 600; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .group-card-bal { text-align: right; font-weight: 600; }
+.group-card-debts { margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 1px; font-size: 13px; color: var(--text-2); }
+.group-card-debts li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-card-debts b { font-weight: 600; }
 
 .empty { text-align: center; padding: 72px 24px; color: var(--text-2); display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .empty p { margin: 0; font-size: 17px; }

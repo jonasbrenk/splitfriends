@@ -111,7 +111,12 @@ function paymentInput(g, i) {
   member(g, i.from);
   member(g, i.to);
   need(DATE.test(i.date), 'date');
-  return buildPayment({ id: i.id, from: i.from, to: i.to, amount: cents(i.amount), currency: g.currency, date: i.date }, g.currency);
+  // Own currency optional (default: the group's); then `rate` = group currency per unit, as for expenses.
+  const currency = i.currency ?? g.currency;
+  need(KNOWN_CURRENCIES.includes(currency), 'currency');
+  const rate = currency === g.currency ? 1 : i.rate;
+  need(typeof rate === 'number' && rate > 0 && rate < 1e7, 'rate');
+  return buildPayment({ id: i.id, from: i.from, to: i.to, amount: cents(i.amount), currency, rate, date: i.date }, g.currency);
 }
 
 /**

@@ -63,8 +63,20 @@ export function owedInline(cents, currency, you = true) {
   return html`${owedLabel(cents, you)} <span class="amt ${tone}">${money(cents, currency)}</span>`;
 }
 
-export const memberName = (g, id, meId) =>
-  id === meId ? 'Du' : (g.members.find((m) => m.id === id)?.name ?? '?');
+// "Luis Walentin" → "Luis W.": first name plus the initial of the last name. The full name stays when two members of
+// the group would get the same short name.
+const abbreviate = (name) => {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  return rest.length ? `${first} ${[...rest.at(-1)][0].toUpperCase()}.` : first;
+};
+export function shortName(g, id) {
+  const m = g.members.find((x) => x.id === id);
+  if (!m) return '?';
+  const s = abbreviate(m.name);
+  return g.members.some((x) => x.id !== id && abbreviate(x.name) === s) ? m.name : s;
+}
+
+export const memberName = (g, id, meId) => (id === meId ? 'Du' : shortName(g, id));
 
 const DAY = 86400000;
 const dateOf = (iso) => new Date(`${iso}T12:00:00`);
