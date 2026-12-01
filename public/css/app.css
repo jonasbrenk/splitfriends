@@ -105,6 +105,9 @@ html.sheet-dragging .sheet-screen { border-radius: 20px 20px 0 0; box-shadow: 0 
    survives re-renders); the spinner sits in the gap below the bar, or in the bar row on the group page. */
 #app.ptr-on > .screen[data-refresh] > :not(.bar, .g-bar) { transform: translateY(var(--ptr, 0px)); }
 #app.ptr-anim > .screen[data-refresh] > :not(.bar, .g-bar) { transition: transform 0.38s var(--ease); }
+/* Group page: the gap above the pulled-down header shows the header's top colour, as iOS's own bounce did (the
+   photo's blurred top edge fades into it). An outer shadow moves with the header and fills just that gap. */
+#app.ptr-on > .screen.group > .g-head { box-shadow: 0 -200px 0 var(--over-top, var(--bg)); }
 #ptr {
   position: fixed;
   left: 50%;
