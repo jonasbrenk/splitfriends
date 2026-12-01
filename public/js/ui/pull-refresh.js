@@ -46,7 +46,9 @@ export function pullToRefresh() {
     const a = app();
     a.classList.add('ptr-on');
     a.classList.toggle('ptr-anim', !!anim);
-    a.style.setProperty('--ptr', `${px}px`);
+    // Whole device pixels: at fractional offsets the header's edge is drawn half covered and the dark behind
+    // shows through as a thin line.
+    a.style.setProperty('--ptr', `${Math.round(px * devicePixelRatio) / devicePixelRatio}px`);
     node.classList.toggle('ptr-anim', !!anim);
     const p = busy ? 1 : Math.min(1, px / TRIGGER);
     node.style.setProperty('--p', String(p));
