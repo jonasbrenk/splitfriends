@@ -701,9 +701,10 @@ a.row:active, button.row:active, .swipe-content:active { background: var(--surfa
 .bar-track { grid-area: track; position: relative; height: 8px; border-radius: 4px; background: var(--surface-2); }
 .bar-track::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text-3); opacity: 0.5; }
 .bar-fill { position: absolute; top: 0; bottom: 0; width: var(--w); animation: grow 0.7s var(--ease) both; }
-.bar-row.t-pos .bar-fill { left: 50%; border-radius: 0 4px 4px 0; background: var(--pos); transform-origin: left; }
-.bar-row.t-neg .bar-fill { right: 50%; border-radius: 4px 0 0 4px; background: var(--neg); transform-origin: right; }
-@keyframes grow { from { transform: scaleX(0); } }
+.bar-row.t-pos .bar-fill { left: 50%; border-radius: 0 4px 4px 0; background: var(--pos); }
+.bar-row.t-neg .bar-fill { right: 50%; border-radius: 4px 0 0 4px; background: var(--neg); }
+/* Width, not scaleX: a transform animation runs on its own layer on iOS, and dropping that layer at the end flickered. */
+@keyframes grow { from { width: 0; } }
 @keyframes growY { from { transform: scaleY(0); } }
 
 /* ---------- stats ---------- */
@@ -717,7 +718,7 @@ a.row:active, button.row:active, .swipe-content:active { background: var(--surfa
 .pct { flex: none; min-width: 44px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .meter { display: block; height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
 .meter.thin { height: 6px; }
-.meter-fill { display: block; height: 100%; width: var(--w); border-radius: inherit; background: var(--cc, var(--accent)); transform-origin: left; animation: grow 0.8s var(--ease) both; }
+.meter-fill { display: block; height: 100%; width: var(--w); border-radius: inherit; background: var(--cc, var(--accent)); animation: grow 0.8s var(--ease) both; }
 .meter-fill.accent { background: var(--accent); }
 .meter-fill.muted { background: var(--text-3); }
 .cols { display: flex; align-items: stretch; gap: 6px; height: 170px; margin: 0 16px; padding: 14px 14px 10px; overflow-x: auto; }
